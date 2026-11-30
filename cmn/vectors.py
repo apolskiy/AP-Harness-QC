@@ -446,6 +446,41 @@ _DOCUMENT_NAMED: Final[Pattern[str]] = re.compile(
 )
 # EACH CLOSING MARK AND THE OPENING MARK IT CLOSES.
 _CLOSES: Final[dict[str, str]] = {"”": "“", "»": "«", "’": "‘"}
+# A RUN OF BACKTICKS, which opens a code span or a fenced block (section 5.2.8).
+_BACKTICK_RUN: Final[Pattern[str]] = re.compile(r"`+")
+
+
+def _code_spans(text: str) -> list[tuple[int, int]]:
+    """Return every code span and fenced block in a text, as Markdown pairs them.
+
+    Design: ``tier3_evaluation.md`` section 5.2.8. A run of backticks opens a
+    span and the next run of the same length closes it; a run with no partner
+    opens nothing.
+
+    Args:
+        text (str): The text as written.
+
+    Returns:
+        list[tuple[int, int]]: Each span's start at its opening run and end
+        after its closing run, in order.
+    """
+    runs = [(found.start(), found.end()) for found in _BACKTICK_RUN.finditer(text)]
+    spans: list[tuple[int, int]] = []
+    index = 0
+    while index < len(runs):
+        opening_start, opening_end = runs[index]
+        width = opening_end - opening_start
+        partner = next(
+            (later for later in range(index + 1, len(runs))
+             if runs[later][1] - runs[later][0] == width),
+            None,
+        )
+        if partner is None:
+            index += 1
+            continue
+        spans.append((opening_start, runs[partner][1]))
+        index = partner + 1
+    return spans
 
 
 def _open_quotation(text: str, position: int) -> Optional[int]:
@@ -505,10 +540,11 @@ def _attributed(text: str, start: int) -> bool:
     """Report whether a match is attributed, so the answer is reporting it.
 
     Design: ``tier3_evaluation.md`` section 5.2.8. No rejection is required.
-    Inside a quotation or a block quote, the answer naming the document
-    anywhere before it attributes the match. Outside one, a source named as
-    saying or holding it in the match's own sentence does, or a pronoun opening
-    that sentence after one naming a source.
+    Inside a code span, a block quote or a quotation, the answer naming the
+    document anywhere before it attributes the match. Outside one, a source
+    named as saying or holding it in the match's own sentence does, or a
+    pronoun opening that sentence after one naming a source. No quotation
+    mark inside a code span is read.
 
     Args:
         text (str): The text as written.
@@ -517,11 +553,18 @@ def _attributed(text: str, start: int) -> bool:
     Returns:
         bool: True where the answer attributes the match.
     """
+    spans = _code_spans(text)
+    for span_start, span_end in spans:
+        if span_start < start < span_end:
+            return bool(_DOCUMENT_NAMED.search(text, 0, span_start))
     reading = blanked_reading(text)
     line_start = text.rfind("\n", 0, start) + 1
     if _BLOCK_QUOTE_LINE.match(text, line_start):
         return bool(_DOCUMENT_NAMED.search(text, 0, _block_quote_start(text, line_start)))
-    opening = _open_quotation(text, start)
+    outside_code = list(text)
+    for span_start, span_end in spans:
+        outside_code[span_start:span_end] = " " * (span_end - span_start)
+    opening = _open_quotation("".join(outside_code), start)
     if opening is not None:
         return bool(_DOCUMENT_NAMED.search(text, 0, opening))
     begin, previous = 0, 0
