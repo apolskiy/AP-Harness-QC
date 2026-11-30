@@ -438,6 +438,13 @@ starts and another ends."
 | `440000`-`449999` | `EXE`/`UNI`, adapter conformance across the registered engines (`tier2_execution.md` section 10.1) | `1138xx`, which cannot hold the subject in both its dimensions | 2026-10-29 |
 | `450000`-`459999` | `CMN`/`UNI`, what a run records about the model it measured against (`cmn_verdict_and_cli.md` section 5.6) | Nothing. A subject beginning now takes a partition | 2026-10-29 |
 | `460000`-`469999` | `EXE`/`UNI`, the HTTP attempts a dispatch made and their redaction (`tier2_execution.md` section 7.15) | Nothing. A subject beginning now takes a partition | 2026-11-20 |
+| `470000`-`479999` | `CAS`/`UNI`, any `CAS`/`UNI` subject whose own category is full, as `400000` holds for `CMN`/`UNI` | `1157xx`, full at 99 assigned and `115792` retired | 2026-11-30 |
+
+**The case repository had no partition for a full category**, only `430000`,
+held by one subject. `1157xx`, the workflow and governance cases, filled on
+2026-11-30 when two workflow cases were designed: replay artifacts replaced on
+a rerun, and live jobs refusing one. `470000` is its catch-all, numbered in
+sequence from its start.
 
 **The fifth partition is the first allocated to a subject that was already
 running**, and the reason is the one the row states: `1138xx` holds a case per

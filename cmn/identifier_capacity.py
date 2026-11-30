@@ -3,7 +3,7 @@
 """The identifier space: what a six-digit number means, and how much is spent.
 
 Created: 2026-10-18
-Last updated: 2026-11-20
+Last updated: 2026-11-30
 
 This file contains ``PARTITIONS`` and ``partition_of``, the ranges declared
 with a start and an end rather than derived from digit positions;
@@ -168,6 +168,15 @@ PARTITIONS: Final[tuple[Partition, ...]] = (
         subject="the HTTP attempts a dispatch made and their redaction",
         continues="nothing, a subject beginning now takes a partition",
         allocated="2026-11-20",
+    ),
+    Partition(
+        start=470000,
+        end=479999,
+        layer="UNI",
+        module="CAS",
+        subject="any case repository subject whose own category is full",
+        continues="1157xx, full at 99 assigned and 115792 retired",
+        allocated="2026-11-30",
     ),
 )
 

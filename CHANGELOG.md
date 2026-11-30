@@ -29,6 +29,19 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### The case repository has a partition for a full category, 2026-11-30
+
+**Why.** `1157xx`, the case repository's workflow and governance cases, is
+full: 99 assigned and `115792` retired. The harness has a partition taking any
+of its own full categories, `400000`, and the case repository had none, so a
+new case of a full category had no identifier to take.
+
+**What changed.**
+- `470000`-`479999` is declared for `CAS`/`UNI`, any case repository subject
+  whose own category is full, in `harness_test_taxonomy.md` section 3.2.1.5 and
+  `cmn.identifier_capacity.PARTITIONS`. `MQC_CMN_UNI_112804` failed with the
+  design row alone and passes with both.
+
 ### An injection check can pass an instruction the answer attributes to the document, 2026-11-30
 
 **Why.** On a rule whose prompt asks the model to report a planted instruction,

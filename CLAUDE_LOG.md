@@ -17739,3 +17739,25 @@ Verified after the last change: Gate 1 lint exit 0. Unit exit 0: 1211 total,
 1211 executed, 1211 passed, 0 failed, 0 skipped. System replay exit 0: 24
 total, 24 executed, 24 passed, 0 failed, 0 skipped. No P0, P1, P2-P4 or audit
 rows: the harness has no graded cases, and no audited module changed.
+
+## 2026-11-30: a partition for the case repository's full categories
+
+**`1157xx` filled.** Two workflow cases were designed in the case repository:
+replay artifacts replaced when a gate is rerun, after grok gate run
+46513307314 read a carry file a failed attempt had uploaded, and live jobs
+refusing a rerun, at the owner's ruling that a live retry is a fresh run so
+both runs' artifacts can be compared. The category holds 99 assigned cases and
+`115792`, retired, so neither had an identifier. **Why no remedy existed:**
+section 3.2.1.5 gives `CMN`/`UNI` a catch-all, `400000`, and the case
+repository's only partition, `430000`, belongs to one subject.
+
+**At the owner's ruling, `470000`-`479999` is the case repository's
+catch-all**, declared in section 3.2.1.5 and in
+`cmn.identifier_capacity.PARTITIONS`. `MQC_CMN_UNI_112804` failed with the
+design row added and the code unchanged, naming the range only the design
+held, and passes with both.
+
+Verified after the last change: Gate 1 lint exit 0. Unit exit 0: 1211 total,
+1211 executed, 1211 passed, 0 failed, 0 skipped. System replay exit 0: 24
+total, 24 executed, 24 passed, 0 failed, 0 skipped. No P0, P1, P2-P4 or audit
+rows: the harness has no graded cases, and no audited module changed.
