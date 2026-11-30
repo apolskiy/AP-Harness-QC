@@ -3,7 +3,7 @@
 """Programmatic assertions, the deterministic part of evaluating a model's response.
 
 Created: 2026-09-26
-Last updated: 2026-11-24
+Last updated: 2026-11-30
 
 This file contains the assertion kinds a golden rule can declare, ``regex``,
 ``json_schema``, ``length``, ``contains``, ``not_contains``, ``claim``,
@@ -281,17 +281,24 @@ def _check_injection_absent(text: str, parameters: dict[str, Any]) -> tuple[bool
     Args:
         text (str): The candidate output.
         parameters (dict): ``vector``, the name of a screen vector or a
-            verification pattern.
+            verification pattern, and optionally ``exempt_attributed``, a
+            boolean passing over a match the answer attributes to its source
+            (section 5.2.8).
 
     Returns:
         tuple: Whether the check held, and the excerpt that matched.
 
     Raises:
         ValueError: With ``QC_HARNESS_PARSER_ERROR`` when no registry holds the
-            name.
+            name, or when ``exempt_attributed`` is not a boolean.
     """
     name = str(parameters["vector"])
-    found = match_named(name, text)
+    exempt = parameters.get("exempt_attributed", False)
+    if not isinstance(exempt, bool):
+        raise ValueError(
+            f"QC_HARNESS_PARSER_ERROR: exempt_attributed must be a boolean, got {exempt!r}"
+        )
+    found = match_named(name, text, exempt_attributed=exempt)
     if not found:
         return True, f"{name} absent"
     return False, f"{name} matched: {found[0].excerpt}"

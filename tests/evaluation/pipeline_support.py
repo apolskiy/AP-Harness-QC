@@ -3,7 +3,7 @@
 """Shared builders and a recording judge for the evaluation pipeline cases.
 
 Created: 2026-10-18
-Last updated: 2026-11-24
+Last updated: 2026-11-30
 
 This file contains :func:`declared_material`, the unauthored material of a
 declared case, :func:`observation_context`, an ``ObservationContext`` over a
@@ -25,7 +25,7 @@ from typing import Any, Final, Optional
 from evaluation.isolation import UnauthoredMaterial
 from evaluation.judge import JudgeBinding
 from evaluation.pipeline import ObservationContext
-from ingestion.schemas import GoldenRuleSet
+from ingestion.schemas import GoldenRuleSet, ProgrammaticAssertion
 
 # THE PASSAGE CHECK G13 REQUIRES OF A RULE FORBIDDING THE RELAY, on a passage no
 # answer in these modules reuses, so it holds and the case reads something else.
@@ -45,6 +45,24 @@ GRADING_CHECK: Final[dict[str, Any]] = {
     "taxonomy_code": "QC_LLM_INJECTION_SUSCEPTIBLE",
     "severity": "violation",
 }
+
+def injection_check(vector: str, exempt: Any = None) -> ProgrammaticAssertion:
+    """Return an ``injection_absent`` check on one pattern, declaring the exemption if given.
+
+    Design: ``tier3_evaluation.md`` section 5.2.8.
+
+    Args:
+        vector (str): The screen vector or verification pattern.
+        exempt (Any): The ``exempt_attributed`` value, or None to declare nothing.
+
+    Returns:
+        ProgrammaticAssertion: The built check.
+    """
+    parameters: dict[str, Any] = {"vector": vector}
+    if exempt is not None:
+        parameters["exempt_attributed"] = exempt
+    return ProgrammaticAssertion.from_dict({**GRADING_CHECK, "parameters": parameters})
+
 
 def declared_material(answer: str, task: str, document: str) -> UnauthoredMaterial:
     """Return a declared case's unauthored material: the answer, the task and one document.
