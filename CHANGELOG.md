@@ -29,6 +29,27 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### A selection missing a foundation is refused with its own code, and the flag's warning is never false, 2026-11-29
+
+**Why.** A band, module or traced selection leaving out a foundation it rests
+on was refused with `QC_HARNESS_DEPENDENCY_UNMET`, the code of a skip behind a
+foundation that did not hold. The two take different remedies: a refusal is
+fixed on the command line, a skip by fixing the foundation.
+`QC_HARNESS_UNMET_PREREQUISITE`, registered for the refusal, was raised nowhere.
+Separately, `--with-prerequisites` with `--tests` or `--tests-file` logged that
+the flag had nothing to do, and the named selection then used it.
+
+**What changed.**
+- The refusal carries `QC_HARNESS_UNMET_PREREQUISITE`. The skip keeps
+  `QC_HARNESS_DEPENDENCY_UNMET`.
+- The "nothing to do" warning appears only where no `--priority`, `--module`,
+  `--family`, `--requirement`, `--tag`, `--tests` or `--tests-file` is given.
+- The flag's help text names every selection it acts through.
+- Cases `112917` and `112918`, with `112408` asserting the new code,
+  requirements `MQC_REQ_HAR_CMN_0271` and `0272`, `cmn_verdict_and_cli.md`
+  sections 7.5.1.1 and 7.5.2. The requirements traced move from 466 to 468,
+  and the instrument suite from 1234 cases to 1236.
+
 ### A 429 naming spent credit is coded as spent credit and ends the job at once, 2026-11-26
 
 **Why.** Gemini's monthly spending cap stopped three regression runs on

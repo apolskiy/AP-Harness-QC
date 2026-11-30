@@ -3,15 +3,16 @@
 """Test doubles for pytest's config and collected items, for the selection cases.
 
 Created: 2026-10-03
-Last updated: 2026-10-21
+Last updated: 2026-11-30
 
 This file provides ``SimulatedConfig``, which answers ``getoption`` from supplied
 values and records what a filter deselected, and ``SimulatedItem``, a collected case
 carrying the markers a selector reads, so a selector can be called without
-starting a pytest session.
+starting a pytest session, and ``foundation_cascade``, a case resting on a
+foundation in another band and module.
 
-Shared by ``mqc_uni_dependency.py``, ``mqc_uni_execution_identity.py`` and
-``mqc_uni_selection.py``.
+Shared by ``mqc_uni_dependency.py``, ``mqc_uni_execution_identity.py``,
+``mqc_uni_prerequisite_flag.py`` and ``mqc_uni_selection.py``.
 
 **Extracted 2026-10-03**, when a second module needed the same two doubles. A
 copy would have been reported by pylint's duplicate-code check, and the copy
@@ -134,3 +135,16 @@ class SimulatedItem:
         if name != "depends_on" or not self._depends:
             return []
         return [pytest.mark.depends_on(*self._depends).mark]
+
+
+def foundation_cascade() -> list[Any]:
+    """Return a P2 case resting on a P1 foundation in another module, and a precondition.
+
+    Returns:
+        list: Stand-in items.
+    """
+    return [
+        SimulatedItem("MQC_EVL_EVAL_134205_foundation", priority=1, base=True),
+        SimulatedItem("MQC_EXE_EVAL_134000_rests_on_it", priority=2, depends=("134205",)),
+        SimulatedItem("MQC_CMN_UNI_11001_precondition"),
+    ]

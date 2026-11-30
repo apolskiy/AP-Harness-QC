@@ -2513,6 +2513,27 @@ carried record happens to exist. Inferring it would make a CI misconfiguration
 silently become a standalone run: the band would pass, having quietly re-run and
 re-established its own foundations, and nothing in the result would say so.
 
+##### 7.5.1.1 The refusal carries its own code, not the skip's
+
+Corrected 2026-11-29 at the project owner's ruling. **What was wrong:** a band,
+module or traced selection excluding a foundation it rests on, without
+`--with-prerequisites`, refused the run with `QC_HARNESS_DEPENDENCY_UNMET`.
+That is the code of a skip: a foundation ran and did not hold, so its dependent
+was not evaluated. **Why:** when selection moved into `cmn/selection.py` on
+2026-10-03 its refusal took the registry's shared dependency constant, and
+`QC_HARNESS_UNMET_PREREQUISITE`, registered for exactly this refusal
+(`harness_test_taxonomy.md` section 6), survived only in a docstring.
+
+| Code | Means | Outcome |
+|---|---|---|
+| `QC_HARNESS_UNMET_PREREQUISITE` | The selection leaves out a foundation it rests on and the flag is absent | **The run is refused at collection; nothing ran** |
+| `QC_HARNESS_DEPENDENCY_UNMET` | A foundation ran, or was carried, and did not hold | The dependent skips; the rest of the run proceeds |
+
+**Two codes, because the remedies differ.** A refusal is fixed on the command
+line, by running the earlier band first or adding the flag. A skip is fixed by
+fixing the foundation. One code for both sent a reader to the wrong one.
+`MQC_CMN_UNI_112917` asserts it, for a band and a traced selection.
+
 #### 7.5.2 The flag acts through `--priority`, and refuses where it cannot act
 
 Added 2026-10-01, after two live recording runs selected nothing.
@@ -2531,8 +2552,10 @@ only honest answer is "not here" must say so.
 | Selection | What the flag can do |
 |---|---|
 | `--priority 2,3,4` | Compute the closure and re-admit the foundations |
+| `--module`, `--family`, `--requirement`, `--tag` | The same |
+| `--tests`, `--tests-file` | Re-admit the named cases' foundations, which otherwise are left out (section 7.8.2.1) |
 | `-k <expression>` | **Nothing. pytest has already deselected them** |
-| No filter at all | Nothing, and nothing is needed: every case is collected |
+| No selector at all | Nothing, and nothing is needed: every case is collected |
 
 So `--with-prerequisites` with `-k` and no `--priority` is refused at collection
 with `QC_HARNESS_PARSER_ERROR`, naming `--priority` as the selection it works
@@ -2540,10 +2563,19 @@ with. **Refused rather than warned**, because the symptom of proceeding is a
 skip that reads as a corpus defect, and because both attempts here were live
 runs: the flag's silence cost two dispatch attempts that recorded nothing.
 
-**With no filter at all it warns instead of refusing.** The flag is then a
+**With no selector at all it warns instead of refusing.** The flag is then a
 harmless no-op, and a full run that happens to carry it is not misconfigured.
 
-`MQC_CMN_UNI_112412` covers the refusal and `112413` the warning.
+**Corrected 2026-11-29: the warning asked only whether `--priority` was
+given.** `select_priority_bands` runs before the other selectors, so
+`--tests 154202 --with-prerequisites` logged that the flag had nothing to do,
+and the named selection then used it to run the foundations. A warning that is
+false on the one run it appears in teaches a reader to ignore warnings. It now
+fires only where no `--priority`, `--module`, `--family`, `--requirement`,
+`--tag`, `--tests` or `--tests-file` is given.
+
+`MQC_CMN_UNI_112412` covers the refusal, `112413` the warning, and `112918`
+the warning's absence under a named list.
 
 ### 7.6 Carried prerequisite outcomes, and the provenance that admits them
 
@@ -4043,6 +4075,8 @@ Categories: **P** positive, **N** negative, **B** boundary.
 | `112914` | P | `a_named_case_runs_without_its_foundations` (7.8.2.1) |
 | `112915` | B | `a_named_case_with_prerequisites_keeps_its_foundations` (7.8.2.1) |
 | `112916` | N | `a_foundation_left_out_of_a_named_run_is_not_quarantined` (7.8.2.1) |
+| `112917` | N | `a_selection_missing_a_foundation_refuses_with_its_own_code` (7.5.1.1) |
+| `112918` | N | `with_prerequisites_under_a_named_list_does_not_warn` (7.5.2) |
 | `400000` | N | `a_flag_a_document_names_and_nothing_declares_is_reported` (7.1.0.4) |
 | `400001` | P | `a_flag_declared_outside_this_repository_is_not_reported` (7.1.0.4) |
 | `400002` | P | `this_repository_names_no_undeclared_flag` (7.1.0.4) |
@@ -4087,7 +4121,7 @@ Categories: **P** positive, **N** negative, **B** boundary.
 | `450013` | N | `a_run_with_no_failed_attempt_publishes_zero_not_none` (5.6.4) |
 | `400008` | P | `the_exchange_report_carries_every_attempt` (5.5, tier2 7.15) |
 
-**Inventory: 573 cases, 340 negative, 173 positive, 60 boundary.** A retired identifier is listed struck through rather than removed, with its date and the reason in its own row, so a reader of stored history can resolve it; the rows are not counted here, because a count restated apart from the rows went stale (it said eight on 2026-11-09, against 27 struck-through rows). The total covers both tables: the `UNI` cases in section 10 and the three `SYS` cases in section 11, as tier 2 carries its two tables under one figure.
+**Inventory: 575 cases, 342 negative, 173 positive, 60 boundary.** A retired identifier is listed struck through rather than removed, with its date and the reason in its own row, so a reader of stored history can resolve it; the rows are not counted here, because a count restated apart from the rows went stale (it said eight on 2026-11-09, against 27 struck-through rows). The total covers both tables: the `UNI` cases in section 10 and the three `SYS` cases in section 11, as tier 2 carries its two tables under one figure.
 
 **The code excerpt guards moved to `AP-Model-QC` on 2026-09-23.** They read files the case repository owns, so a harness check asserting against them was a cross-boundary dependency that only became visible when the boundary became real. `DESIGN.md` section 5.1 records what that cost to find.
 

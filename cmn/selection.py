@@ -3,7 +3,7 @@
 """Case selection, which cases a run executes, and refusing a choice that selects none.
 
 Created: 2026-10-03
-Last updated: 2026-11-19
+Last updated: 2026-11-30
 
 This file contains the collection filters, each deselecting what the run did
 not ask for: ``select_priority_bands`` by priority band, ``select_modules`` by
@@ -39,7 +39,7 @@ from typing import Any, Final
 
 import pytest
 
-from cmn.registries import UNMET_DEPENDENCY
+from cmn.registries import UNMET_PREREQUISITE
 from cmn.pytest_support import (
     case_identifier,
     case_module,
@@ -63,7 +63,13 @@ from cmn.traceability import (
 
 logger = logging.getLogger(__name__)
 
-_UNMET: Final[str] = UNMET_DEPENDENCY
+_UNMET: Final[str] = UNMET_PREREQUISITE
+
+# EVERY SELECTOR THROUGH WHICH --with-prerequisites ACTS, besides --priority,
+# so the flag is called a no-op only where none is given (section 7.5.2).
+_FOUNDATION_SELECTORS: Final[tuple[str, ...]] = (
+    "--module", "--family", "--requirement", "--tag", "--tests", "--tests-file",
+)
 
 def _restrict_items(
     config: pytest.Config,
@@ -608,9 +614,14 @@ def select_priority_bands(config: pytest.Config, items: list[pytest.Item]) -> No
                 "deselected them before collection reaches here. Name the "
                 "band with --priority, or drop -k"
             )
-        if carry:
+        # ONLY WHERE NO OTHER SELECTOR WILL USE IT. This runs first, so a named
+        # list or a traced selection that reads the flag next would otherwise
+        # be told it does nothing (section 7.5.2).
+        if carry and not any(
+            str(config.getoption(flag, "") or "") for flag in _FOUNDATION_SELECTORS
+        ):
             logger.warning(
-                "--with-prerequisites has nothing to do: no --priority was "
+                "--with-prerequisites has nothing to do: no selector was "
                 "given, so every case is collected and no foundation is absent"
             )
         return

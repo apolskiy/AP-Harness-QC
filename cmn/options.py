@@ -3,7 +3,7 @@
 """The option registry, every command line flag a run accepts, declared once.
 
 Created: 2026-09-24
-Last updated: 2026-11-19
+Last updated: 2026-11-30
 
 This file contains ``Option``, one declared flag; ``registered_options``,
 ``option`` and ``defaults``, which read the registry; ``validate_value``, which
@@ -229,7 +229,9 @@ _OPTIONS: Final[tuple[Option, ...]] = (
         default=False,
         is_flag=True,
         help_text=(
-            "Run the foundations a selected band rests on, for a band run alone"
+            "Run the foundations a selection rests on, first. A band, module, "
+            "family, requirement or tag selection leaving one out is refused "
+            "without it; --tests and --tests-file run their cases alone"
         ),
     ),
     Option(

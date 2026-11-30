@@ -3,7 +3,7 @@
 """Shared registries, the codes, conditions and families the harness looks up.
 
 Created: 2026-09-26
-Last updated: 2026-11-17
+Last updated: 2026-11-30
 
 This file contains the priority conditions (``priority_condition_level``,
 ``registered_priority_conditions``); the failure taxonomy codes by family
@@ -589,11 +589,11 @@ class EvaluationFamily:
     ground_truth: str
 
 
-# THE CODE A SELECTION AND A CASCADE BOTH RAISE. Registered above and named
-# here, so two modules raise one string rather than two copies of it:
-# `framework-rules.md` section 4.1 admits one registry and a second literal is
-# the same drift one level down.
-UNMET_DEPENDENCY: Final[str] = "QC_HARNESS_DEPENDENCY_UNMET"
+# THE CODE A SELECTION REFUSES WITH when it leaves out a foundation it rests
+# on, registered above. Not the cascade's skip code, `QC_HARNESS_DEPENDENCY_UNMET`:
+# a refusal is fixed on the command line and a skip by fixing the foundation
+# (`cmn_verdict_and_cli.md` section 7.5.1.1).
+UNMET_PREREQUISITE: Final[str] = "QC_HARNESS_UNMET_PREREQUISITE"
 
 
 _EVALUATION_FAMILIES: Final[dict[str, EvaluationFamily]] = {

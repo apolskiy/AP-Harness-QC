@@ -17607,3 +17607,56 @@ Verified after the last change: Gate 1 lint exit 0. Unit exit 0: 1206 total,
 1206 executed, 1206 passed, 0 failed, 0 skipped. System replay exit 0: 24
 total, 24 executed, 24 passed, 0 failed, 0 skipped. No P0, P1, P2-P4 or audit
 rows: the harness has no graded cases, and no audited module changed.
+
+## 2026-11-29: A selection missing a foundation is refused with its own code, and the flag's warning is never false
+
+**How it came up.** At the owner's request every mention of
+`--with-prerequisites` across both repositories was reviewed, to confirm that a
+named debug run leaves its foundations out by default. It does (section
+7.8.2.1, cases `112914` and `112915`). The review found two harness defects and
+two stale descriptions.
+
+**What was wrong, first.** A band, module or traced selection leaving out a
+foundation it rests on, without the flag, refused the run with
+`QC_HARNESS_DEPENDENCY_UNMET`, the code of a dependent skipped behind a
+foundation that did not hold. **Why:** when selection moved into
+`cmn/selection.py` on 2026-10-03 (`fa3bad7`) its refusal took the registry's
+shared dependency constant. `QC_HARNESS_UNMET_PREREQUISITE`, registered for the
+refusal, survived in one docstring, and the 2026-10-21 sweep that registered
+every raised code (`87a037a`) read that docstring as the raise. The owner
+ruled to implement the design rather than retire the code.
+
+**What was wrong, second.** `--tests 154202 --with-prerequisites` logged
+"--with-prerequisites has nothing to do: no --priority was given", and the named
+selection then ran the foundations. **Why:** `select_priority_bands` runs
+before the other selectors and asked only whether `--priority` was given.
+
+**The fix.** The refusal raises `QC_HARNESS_UNMET_PREREQUISITE`
+(`cmn/registries.py` names it in place of the shared dependency constant, which
+nothing else imported). The warning fires only where no `--priority`,
+`--module`, `--family`, `--requirement`, `--tag`, `--tests` or `--tests-file` is
+given. The flag's help text names every selection it acts through.
+`cmn_verdict_and_cli.md` sections 7.5.1.1 and 7.5.2; requirements
+`MQC_REQ_HAR_CMN_0271` and `0272`.
+
+**Cases.** `112917` asserts the refusal's code for a band and a module
+selection, and that the skip code is absent; `112918` asserts no warning under
+`--tests` or `--tests-file` and the warning with no selector. `112408` now
+expects the refusal's code. Both modules near them sat at the 900-line runway,
+so the two cases open `tests/cmn/mqc_uni_prerequisite_flag.py`, and its shared
+item set went to `selection_support.foundation_cascade`. Before the fix
+`112408`, `112917` and `112918` failed, naming the skip code and the false
+warning.
+
+**Injections**: the refusal raising the skip code, `112408` and `112917`
+failed, CAUGHT. The warning reading only `--priority`, `112918` failed, CAUGHT.
+Uninjected control: 4 of 4.
+
+**The Model Repository's half**: its runbook says `--tag control` alone stops
+with `QC_HARNESS_DEPENDENCY_UNMET`, which this change makes stale; it is
+corrected once this harness commit is pinned there.
+
+Verified after the last change: Gate 1 lint exit 0. Unit exit 0: 1208 total,
+1208 executed, 1208 passed, 0 failed, 0 skipped. System replay exit 0: 24
+total, 24 executed, 24 passed, 0 failed, 0 skipped. No P0, P1, P2-P4 or audit
+rows: the harness has no graded cases, and no audited module changed.

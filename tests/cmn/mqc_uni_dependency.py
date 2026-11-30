@@ -3,7 +3,7 @@
 """Unit preconditions for the dependency cascade, priority bands and carried prerequisites.
 
 Created: 2026-09-25
-Last updated: 2026-10-21
+Last updated: 2026-11-30
 
 The cases here check the cascade in ``cmn.dependencies``, where a dependent of
 a failed ``base`` case skips rather than fails and is ordered after its base,
@@ -690,7 +690,7 @@ class TestMQCPriorityBands:
             None
         """
         without = self._banded()
-        with pytest.raises(ValueError, match="QC_HARNESS_DEPENDENCY_UNMET"):
+        with pytest.raises(ValueError, match="QC_HARNESS_UNMET_PREREQUISITE"):
             select_priority_bands(SimulatedConfig({"--priority": "2"}), without)
 
         asked = self._banded()
