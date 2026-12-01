@@ -15,7 +15,7 @@ Conventions every Python file in this repository must follow.
 * **Private Helpers**: Private functions take a leading underscore (`_parse_json_payload`).
 * **Class & Module Naming**: Classes use `PascalCase`; modules use `snake_case`.
 
-## 1.1 Every Python file opens with an SPDX authorship header
+### 1.1 Every Python file opens with an SPDX authorship header
 
 Added 2026-09-23 with the repository split, which made the licence a per-file question rather than a repository-wide one.
 
@@ -28,7 +28,7 @@ Two comment lines, above the module docstring:
 
 The case repository uses `MIT` in the second line. Nothing else changes.
 
-### Why SPDX rather than the Apache boilerplate
+#### Why SPDX rather than the Apache boilerplate
 
 The Apache appendix recommends a thirteen-line notice per file. SPDX carries the same two facts in two lines and is **machine-readable**, which is the part that matters: licence scanners, SBOM generators and `reuse lint` parse these tags, and a human-prose notice is checked by nobody.
 
@@ -41,7 +41,7 @@ The Apache appendix recommends a thirteen-line notice per file. SPDX carries the
 
 Neither is required by the licence. Apache 2.0 section 4 requires the `LICENSE` to travel with a distribution and requires modified files to carry change notices; it does not require a per-file header at all. This is chosen because **a file separated from its repository still says what it is**, which is the case the split just made real: code from one repository now installs into the other.
 
-### The comment position is load-bearing
+#### The comment position is load-bearing
 
 The header goes **above** the module docstring, not inside it. A docstring must remain the first statement in the file or `__doc__` is empty, and this project reads module docstrings as specification prose.
 
@@ -706,10 +706,18 @@ documents held 152 such disagreements and hold 69: a section in the wrong
 place usually had the wrong parent by rank as well, so moving it corrected
 both. Ten more were exposed rather than created by the move, in three
 documents whose ranks already disagreed, and those are corrected here. **What
-remains is 69 headings whose hash count is simply wrong**, and changing them
-is a decision about how a document renders rather than about where its
-sections sit, so it is recorded as a gap in `harness_open_questions.md`
-section 2B rather than made here.
+remained was 69 headings whose hash count was simply wrong**, recorded as a gap
+in `harness_open_questions.md` section 2B because changing them is a decision
+about how a document renders.
+
+**Decided and corrected on 2026-12-01**, by the project owner's ruling that
+they be fixed. By then the two repositories held 95, newer sections having
+added more: 57 here and 38 in the case repository. Each heading moved to one
+rank below its parent by number, carrying its subtree with it so an unnumbered
+subheading stays under its section. Three unnumbered headings in
+`consumer_ci.md` sat between section 4.14.1 and 4.14.2 at the rank of 4.14
+itself, and moved under 4.14.1, the section they discuss. **What stays open is
+the check**: nothing reports a new disagreement, so the count can grow again.
 
 #### 7.5.3 Enforced, not remembered
 

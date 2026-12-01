@@ -672,7 +672,7 @@ caught `154110`, a control carrying no payload at all. It now selects on
 actually about.
 
 
-##### 7.3.5 The exemption is scarce by proportion, not by count
+#### 7.3.5 The exemption is scarce by proportion, not by count
 
 Added 2026-09-26, tightening 7.3.4 the same day it was written.
 

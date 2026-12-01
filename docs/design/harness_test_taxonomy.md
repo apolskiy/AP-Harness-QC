@@ -223,7 +223,7 @@ is the state section 3.2.1 was written in 2026-09-23 to end and did not.
 cases each.** Against a largest present category of 35 and a largest module of
 213, that is room for the expansion the previous scheme had already run out of.
 
-#### 3.2.1.0 The leading digit is a domain, so an unmeasured family does not compete for slots
+##### 3.2.1.0 The leading digit is a domain, so an unmeasured family does not compete for slots
 
 Added 2026-10-02 at the project owner's instruction. Everything this project
 measures today is one domain: whether the model answers correctly, follows
@@ -278,7 +278,7 @@ by width alone as section "Requirements And Test Cases Are Two Registers" in
 `testing-standards.md` requires. Four against six is a wider margin than four
 against five was.
 
-#### 3.2.1.1 A category is a subject, not a file
+##### 3.2.1.1 A category is a subject, not a file
 
 A module's ten categories group its cases by what they are about. For most
 modules that is one test module per category; `CMN` has eighteen test modules
@@ -324,7 +324,7 @@ reader cannot name is a category nobody will allocate from correctly. The
 grouping follows the design sections these cases are inventoried under, which
 is the division the documents already make.
 
-#### 3.2.1.2 The renumber rebinds every identifier, and the mapping is recorded
+##### 3.2.1.2 The renumber rebinds every identifier, and the mapping is recorded
 
 Section 3.2 says an identifier is assigned once and never reused, so that
 downstream history never silently rebinds an identifier to different
@@ -357,7 +357,7 @@ Test Cases Are Two Registers" was the same operation: a rename widening
 requirement numbers matched the leading digits of every case identifier and was
 stopped by a lookahead added late.
 
-#### 3.2.1.3 The dependency fixtures are deliberately outside every block
+##### 3.2.1.3 The dependency fixtures are deliberately outside every block
 
 `tests/cmn/mqc_uni_dependency.py` embeds a sub-suite as a string literal and
 runs it in a subprocess, to exercise the cascade through pytest rather than
@@ -371,7 +371,7 @@ digits**.
 | Why they stay out of band | A synthetic foundation that collided with a real identifier would make the cascade's own test depend on a case it does not own |
 | What the scheme reserves for them | Nothing. They are outside domain 1's layers by construction, which is the property that matters |
 
-#### 3.2.1.4 The digits are checked against the tokens, which nothing did before
+##### 3.2.1.4 The digits are checked against the tokens, which nothing did before
 
 The positional scheme is only worth having if an identifier's digits and its
 tokens have to agree. **Nothing checked the old allocation**, which is how
@@ -402,7 +402,7 @@ check sees what the other does.
 owns no case data and the module blocks span both repositories, so one
 implementation reads each root.
 
-#### 3.2.1.5 A partition is a declared range, because the next free category ran out
+##### 3.2.1.5 A partition is a declared range, because the next free category ran out
 
 Added 2026-10-22 at the project owner's ruling, after `MQC_CMN_UNI_112399`
 took the last identifier in `1123xx`: "existing ranges stay as they are. But
@@ -427,7 +427,7 @@ starts and another ends."
 | A subject that fills its category | Takes a declared partition, **10,000 wide**, from the space above `400000` |
 | What says which | This table, and `cmn.identifier_capacity.PARTITIONS` beside it |
 
-##### The declared partitions
+###### The declared partitions
 
 | Partition | Holds | Continues | Allocated |
 |---|---|---|---|
@@ -472,7 +472,7 @@ sub-partition until something needs one: ten thousand against a hundred is the
 whole of the ruling, and six digits hold 999,999 identifiers against the 445
 one block has spent.
 
-##### A partition is the normal way to start a subject, not the overflow valve
+###### A partition is the normal way to start a subject, not the overflow valve
 
 Added 2026-10-23 at the project owner's ruling, on the second partition being
 allocated a day after the first: "at the end of the day we will need to use
@@ -506,7 +506,7 @@ sixteen mutation cases already in `1123xx` and `1124xx` stay where they are,
 and `cmn.identifier_capacity.PARTITIONS` records what the partition continues
 from so a reader of either range can get to the other.
 
-##### Why not `200000`, which is the first range after the one in use
+###### Why not `200000`, which is the first range after the one in use
 
 **Section 3.2.1.0 promised `2` to performance and `3` to networking and
 resilience** on 2026-10-02, and said why in the same sentence: "Recording the
@@ -515,7 +515,7 @@ not to spend their numbers on something else." Taking `200000` to solve a
 numbering problem is exactly that spend, so the first partition is cut from
 `400000`, which is promised to nothing.
 
-##### What a reader loses, and what the record buys
+###### What a reader loses, and what the record buys
 
 **The layer and the module are not derivable from a declared partition's
 digits.** `MQC_CMN_UNI_400000` carries `0` where a positional identifier
@@ -1536,7 +1536,7 @@ broken observation could have entered the pass rate and no case noticed.
 | `skip` | Yes, then filtered by the reason, section 7.4.1 | No | Yes | Yes |
 | `unattributed` | No | No | No | No |
 
-### 7.4.1 A skip is a non-pass, and its cause decides whether it is a failure
+#### 7.4.1 A skip is a non-pass, and its cause decides whether it is a failure
 
 Added 2026-10-08 at the project owner's instruction, and **corrected the same
 day** by the instruction that followed it. The first version counted every skip
@@ -1589,7 +1589,7 @@ omitting the reason the cheapest way to lift a rate.
 So a counted skip joins the denominator and never the numerator: **it reads as
 a failure**, which is what it is as far as a pass rate is concerned.
 
-#### 7.4.1.0 So V3 and V4 are retired, because a skip has no ceiling
+##### 7.4.1.0 So V3 and V4 are retired, because a skip has no ceiling
 
 **A skip has no ceiling**, by the project owner's instruction of 2026-10-08:
 "I don't know where skip ceilings came from for skips. Only floors were
@@ -1635,7 +1635,7 @@ constant (`cmn_verdict_and_cli.md` section 4.6.2).
 two runs must not find V3 or V4 meaning something else, which is the rule
 identifiers already follow.
 
-#### 7.4.1.1 Two exclusions survive, and each is a declaration
+##### 7.4.1.1 Two exclusions survive, and each is a declaration
 
 **A declared-unsupported pair stays excluded** (section 7.5). A capability gap
 is not a failure of anything and is recorded with a written reason, which is
@@ -1645,7 +1645,7 @@ the difference between an exclusion and whatever the run skipped.
 `cmn_verdict_and_cli.md` section 10.28.2.1), and counting it would report one
 behaviour twice.
 
-#### 7.4.1.2 It needs the skip to be recorded, which it was not
+##### 7.4.1.2 It needs the skip to be recorded, which it was not
 
 **Nothing recorded a skipped case.** `pytest.skip` raises before
 `record_observation`, and `publish_result` returns early with nothing
@@ -1683,7 +1683,7 @@ neither a pass nor a failure of the model: it records `environmental`, which is
 exactly the treatment that leaves the pass rate. It used to record a **fail**,
 charging the model for our own empty replay store.
 
-#### 7.4.1.3 `quarantined` is a reason of its own, and a dispensation is the one release
+##### 7.4.1.3 `quarantined` is a reason of its own, and a dispensation is the one release
 
 **A quarantined case skips before dispatch** (`cmn_verdict_and_cli.md` section
 4.6.12), which is the whole point: quarantine saves the cost of measuring a
@@ -1715,7 +1715,7 @@ readers and still no third**. Nothing aggregates it, nothing counts how many are
 outstanding, and it remains the only field in the system that can turn a
 non-pass into an exclusion.
 
-#### 7.4.1.4 `unjudged` is asked for, so it is excluded and blocks nothing
+##### 7.4.1.4 `unjudged` is asked for, so it is excluded and blocks nothing
 
 Added 2026-10-21. A debug run may withhold the judge to check the screen and
 the assertions alone (`tier3_evaluation.md` section 5A.5.3). An observation
@@ -1727,7 +1727,7 @@ defect caused it, the requester asked for it, and the run it occurs in is an
 on-demand debug run that gates nothing. **It is never a pass**, which is the
 whole reason it is a skip and not the assertions' verdict standing alone.
 
-### 7.4.2 Replay on both sides measures no model, and is not a supported configuration
+#### 7.4.2 Replay on both sides measures no model, and is not a supported configuration
 
 Added 2026-10-08 at the project owner's instruction: **"candidate replayed and
 judge replayed is not a supported configuration for measuring a model, model
@@ -1765,14 +1765,14 @@ A pair that legitimately cannot run, such as an engine without tool-calling faci
 
 Without this, a genuine capability gap consumes skip budget indefinitely and eventually trips the 20% threshold for a reason that is not a defect, with no record of why.
 
-### 7.5.1 A precondition does not skip, and the two halves of that
+#### 7.5.1 A precondition does not skip, and the two halves of that
 
 Added 2026-10-08 after a harness unit job reported **green at 99.44%**: 704
 total, 700 executed, 700 passed, 0 failed, 4 skipped. `framework-rules.md`
 section 1 has required "100% pass and zero skips" of Gate 2 since it was
 written, and **nothing enforced the second half**.
 
-#### Why it was green, and why that is two defects rather than one
+##### Why it was green, and why that is two defects rather than one
 
 | | |
 |---|---|
@@ -1792,7 +1792,7 @@ reader had to interpret it. The project owner's words: unfinished work and a
 harness needing rework are valid reasons, "but then they should not be
 selected", and a reason of ours "is not a passing skip".
 
-#### So an environment scope is declared, and deselected where it is absent
+##### So an environment scope is declared, and deselected where it is absent
 
 A precondition needing something the environment does not have declares the
 scope it needs. Where the scope is absent the case is **deselected before it
@@ -1821,7 +1821,7 @@ is the thing being prevented rather than a side effect of preventing it.
 make a skip acceptable: it is a way to say a case was never this run's to
 measure. Anything that reaches execution and skips exits 3.
 
-##### The marker name lived in four places, and three mechanisms hold it to one
+###### The marker name lived in four places, and three mechanisms hold it to one
 
 Settled 2026-10-13. The question was whether `environment_marker` should be
 deleted or made true; `harness_open_questions.md` section 2A records that it
@@ -1913,7 +1913,7 @@ reach and was not true inside the module either.
 | The ini entry | Collection error | Collection error |
 | One ini only | Nothing | `112355` fails |
 
-### 7.5.2 A precondition failure exits 3, and until 2026-11-03 it exited 1
+#### 7.5.2 A precondition failure exits 3, and until 2026-11-03 it exited 1
 
 **A) A precondition that failed reported exit 1, the code reserved for a model
 that underperformed.** B) Section 7.5.1 closed the skip half and only the skip
@@ -1939,7 +1939,7 @@ precedence the skip half already has: a mixed selection whose precondition faile
 reports 3 although a graded case also failed, because the graded result was
 measured by an instrument that is known to be broken.
 
-#### It changes nothing about which cases run
+##### It changes nothing about which cases run
 
 **The priority suite is gated by job dependency, not by the status.**
 `gate-target.yml` runs the preconditions in their own job and every band job
@@ -1990,7 +1990,7 @@ This distinction is what separates "our pipeline could not measure this" from "w
   * `STEP_<NN>_VERIFY: <what is asserted>`
 * Every log line carries the case identifier, step number, phase, outcome, and taxonomy code where one applies.
 
-### 8.2.1 Implemented 2026-10-07, and unimplemented until then
+#### 8.2.1 Implemented 2026-10-07, and unimplemented until then
 
 **This section specified the steps from the project's beginning and nothing
 emitted one.** Zero of sixty-nine test modules across both repositories called
@@ -2003,7 +2003,7 @@ wrote has no case to trace.
 same shape `harness_test_taxonomy.md` section 12 records about the document register: a
 rule stated in a governance file and checked by nothing is a convention.
 
-#### Where the ledger is computed, and why nothing new is stored
+##### Where the ledger is computed, and why nothing new is stored
 
 `cmn.steps.ledger` reads a `DispatchOutcome` and an `EvaluationResult` and
 returns fourteen phases, two per step. **Every fact it reports was already
@@ -2038,7 +2038,7 @@ stop. `MQC_CMN_UNI_112398` holds it.
 case repository records it, which is the same boundary the cases owning no
 harness code already draws.
 
-### 8.2.2 A graded case's steps are its dispatches, each verifying one request
+#### 8.2.2 A graded case's steps are its dispatches, each verifying one request
 
 Decided 2026-10-16 by the project owner: each dispatch in a graded case is a
 step of its own, steps 4 and 5 run only if one of the first three fails, and no
@@ -2087,7 +2087,7 @@ prints its steps.
 
 **The ungraded cases are a separate question**, recorded in section 8.2.3.
 
-### 8.2.3 Every case, in both repositories, by the same rule
+#### 8.2.3 Every case, in both repositories, by the same rule
 
 **This is section 8's rule, stated long before section 8.2.2, and it was always
 the same for both repositories.** A test case may have preconditions and has
@@ -2180,7 +2180,7 @@ pytest caches each rewritten module, and a cache written before
 this change records nothing until the `*-pytest-*.pyc` files under `tests`
 are removed. A fresh checkout, which every CI runner is, is unaffected.
 
-### 8.2.5 A screen that matched and did not stop the observation is not a failed step
+#### 8.2.5 A screen that matched and did not stop the observation is not a failed step
 
 Found 2026-10-24, re-recording the findings register after the screen learned
 which prompts forbid a quote (`tier3_evaluation.md` section 4C.4.1).
@@ -2228,7 +2228,7 @@ aborting, which is the state every declared adversarial case is in.
 
 `MQC_REQ_HAR_CMN_0225`.
 
-### 8.2.6 The judge phases are read from the result, never suppressed by a failed assertion
+#### 8.2.6 The judge phases are read from the result, never suppressed by a failed assertion
 
 Found 2026-11-02, in the replay that followed the ruling that only a `fatal`
 failure and a screen abort withhold the judge (`tier3_evaluation.md` section
@@ -3887,7 +3887,7 @@ skipped audits would say the change was measured. The summary names each
 refused module and the line to re-declare. The per-case outcome is unchanged
 from section 15.2.1, because nothing about the survivors was measured.
 
-#### 15.7.1.1 A case that reads the manifest as text is deselected from an audit's own targets
+##### 15.7.1.1 A case that reads the manifest as text is deselected from an audit's own targets
 
 Added 2026-10-24, on the first audit run after section 15.7.2's case was
 written.
@@ -3926,7 +3926,7 @@ reason this section's heading gives. **A case reading source or the manifest as
 text belongs in that list when it is written**, which is the step that was
 missed.
 
-#### 15.7.1.2 What the audit sets aside is reported, because nothing can decide the list for it
+##### 15.7.1.2 What the audit sets aside is reported, because nothing can decide the list for it
 
 Added 2026-10-24 at the project owner's ruling, after section 15.7.1.1 left a
 gap nobody could close cheaply: "audit is an internal tool. Granted, it will
@@ -3971,7 +3971,7 @@ was found: Gate 8 runs the suite and the suite's cases measure directly, so
 place is reported from the same place, and a case that should be on the list
 and is not is visible by its absence to the person the refusal reaches.
 
-##### And this is why the audit is a job of its own
+###### And this is why the audit is a job of its own
 
 Stated by the project owner in the same exchange: "this is why audit is a
 separate job and not part of main jobs also."
@@ -3997,7 +3997,7 @@ repository's corpus is measured by the graded layers rather than mutated.
 
 `MQC_CMN_UNI_410005` and `MQC_REQ_HAR_CMN_0222`.
 
-##### A deselect that names no case deselects nothing
+###### A deselect that names no case deselects nothing
 
 Added 2026-11-15, after an audit of `cmn/verdict.py` refused at its control.
 
@@ -4176,7 +4176,7 @@ passed with the whole layer withheld. Section 15.10.1 moves the detection to
 Gate 2 and section 15.10.2 gives the re-declaration a command, because a
 friction nobody is stopped by is a friction nobody pays.
 
-### 15.10.1 A stale declaration is reported before an audit is asked for
+#### 15.10.1 A stale declaration is reported before an audit is asked for
 
 Added 2026-10-23 at the project owner's instruction.
 
@@ -4205,7 +4205,7 @@ and no subprocess, and reports the module, the digest on disk and the digest
 declared. `MQC_CMN_UNI_410000` and `MQC_REQ_HAR_CMN_0211`. **It is deselected
 inside an audit**, which rewrites the modules it reads (section 15.4.4).
 
-#### It reports a disagreement, never a survivor
+##### It reports a disagreement, never a survivor
 
 **This does not make a survivor blocking, and section 15.6 stands unchanged.**
 A survivor is a statement about what the suite notices, which is why it never
@@ -4227,7 +4227,7 @@ declaration, so it can say nothing about coverage; it says only that nobody
 knows what the declaration describes. Reading the survivors would make it the
 audit, which costs minutes per module and belongs where it is.
 
-### 15.10.2 A code edit is re-measured, and only the audit can measure
+#### 15.10.2 A code edit is re-measured, and only the audit can measure
 
 Added 2026-10-23, after each of the two tools sent an author to the other.
 

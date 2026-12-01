@@ -60,7 +60,7 @@ your first push rather than at review.
 **One referent per working branch.** Work spanning three cases takes a ticket,
 because a branch naming three things is a branch doing three things.
 
-### 0.2.1 A stabilization branch may leave the referent out
+#### 0.2.1 A stabilization branch may leave the referent out
 
 ```
 stabilization-09-24-2026
@@ -316,7 +316,7 @@ whose cases broke printed nothing and read as clean.
 
 ---
 
-## 5.5 Before you push a workflow change
+### 5.5 Before you push a workflow change
 
 ```
 actionlint

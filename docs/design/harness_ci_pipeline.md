@@ -80,7 +80,7 @@ selection does.
 rule in section 2.1: a reader's first question about a run is why it happened,
 and a filename is where that answer costs nothing.
 
-### 2.0.1 No workflow is scheduled until `main` is stable
+#### 2.0.1 No workflow is scheduled until `main` is stable
 
 Decided 2026-09-26 by the project owner.
 
@@ -111,7 +111,7 @@ to.** The consumer regression keeps its withheld schedule here; the other two
 are the case repository's question now, and `consumer_ci.md` section 4.18.3
 already states what gates their return.
 
-### 2.0.2 When the live run fires, once the jobs are stable
+#### 2.0.2 When the live run fires, once the jobs are stable
 
 Decided 2026-10-01 by the project owner, settling what section 2.0.1 withdrew.
 
@@ -208,7 +208,7 @@ Each declares `needs` on its predecessor, so a precondition failure leaves the n
 
 **Two test-executing jobs in this repository**, `unit` and `system`. `lint` executes none.
 
-### 3.1.0 Gates 4 to 7 are the consumer's, corrected 2026-09-26
+#### 3.1.0 Gates 4 to 7 are the consumer's, corrected 2026-09-26
 
 **This table specified a `graded` job and a `verdict` job here, and neither could run.** They were written when the pipeline was specified as one shape for one repository, and the split (A17) made them unrunnable without anybody noticing, because Gate 1 failed on the first commit that ever executed this workflow and all four downstream steps were skipped.
 

@@ -17815,3 +17815,35 @@ dropping it, caught by `113041`; the stored mapping dropping it and the
 rebuild ignoring it, caught by `113421`; the rebuild requiring the key, caught
 by `113422`. Uninjected control: 3 of 3. No mutation audit covers the three
 production modules, so nothing was re-declared.
+
+## 2026-12-01: heading ranks corrected, and the open questions brought up to date
+
+**The project owner ruled on the open list.** "Precondition failure is unit
+test failure, so it needs to be investigated on our side, since it's either
+harness or test design failure." On the composite hidden-passage cases: "This
+is a demo. I would leave it as it is." On question 2.6: "that can be
+postponed." On the pin: "pin needs to change as we tested against astra." On
+the heading ranks: "Need to fix." And question 2.5 is being answered by
+running it: the case repository's run 46748572495, grok judged by claude,
+`live -> live`.
+
+**Heading ranks.** A survey script read every live document's headings and
+compared each numbered heading's parent by rank with its parent by number,
+the definitions in `code-style.md` section 7.5.2. **95 disagreed, not the 69
+recorded**: 57 here across eight documents and 38 in the case repository
+across four, newer sections having added the difference. Each moved to one
+rank below its parent by number, with its subtree, so an unnumbered
+subheading stays under its section; an unnumbered subheading already at rank
+six stays there. Three unnumbered headings in the case repository's
+`consumer_ci.md` sat at the rank of 4.14 between 4.14.1 and 4.14.2, and moved
+under 4.14.1, whose subject they continue. A second survey found 0 in both.
+No heading's text changed, so no citation or anchor moved.
+
+**Open questions.** Section 2.5 records the run, and stays open until it is
+reviewed. Section 2.6 and its narrower 2B row record the postponement. The
+composite row moved from 2B to 2A as settled. The precondition row stays in
+2B as work rather than a decision: register an instrument-defect code and
+attach it in the shared reporting hook. The heading row moved to 2C, and 2B
+keeps the gap that remains, that nothing reports a new disagreement. Section
+3's row naming `gemini-3.8-flash` as pinned had been false since 2026-11-05,
+and now names the four flagships the recordings were made against, unpinned.

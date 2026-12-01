@@ -73,7 +73,7 @@ An unrecognised provider error maps to `QC_HARNESS_PARSER_ERROR` and **records t
 
 The registry holds classes rather than instances, because a model identifier is supplied at execution time per B8 and an instance would have to be constructed with one before the run knew which one.
 
-### 3.2.1 A shared base holds construction and identity
+#### 3.2.1 A shared base holds construction and identity
 
 The three adapters were written independently and converged on identical code for three things: storing a requested model, reporting an engine name, and populating the eleven canonical fields. That is not a coincidence to be tolerated; it is the interface's own shape showing through.
 
@@ -688,7 +688,7 @@ a live run.
 
 ---
 
-#### 5A.7 The judgement schema is translated for the wire
+### 5A.7 The judgement schema is translated for the wire
 
 Added 2026-09-28, from the first live judged run.
 
@@ -712,7 +712,7 @@ there because a request carrying it was refused, not because a list somewhere
 says so. An entry is added when a request fails for it, which keeps the file from
 claiming knowledge nobody verified.
 
-#### 5A.8 A judgement is recorded per observation
+### 5A.8 A judgement is recorded per observation
 
 Added 2026-09-28, from the first replay of a judged family.
 

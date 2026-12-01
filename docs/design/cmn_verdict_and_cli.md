@@ -445,7 +445,7 @@ makes a green "green over what was measured" rather than "green over
 everything", and a result that does not say which is which invites the second
 reading.
 
-#### 4.6.11.1 Quarantine exempts V2 and never V1, which is a stronger answer
+##### 4.6.11.1 Quarantine exempts V2 and never V1, which is a stronger answer
 
 **Corrected 2026-10-03, by probing rather than by reading the code.** This
 section first said a green could hide an accepted release blocker. It cannot:
@@ -470,7 +470,7 @@ rather than a threshold to adjust, and a run carrying such a finding is red
 until the finding is fixed, the case is corrected, or the band is reconsidered
 on the record.
 
-#### 4.6.11.2 So what a blocking band in a *passing* run means
+##### 4.6.11.2 So what a blocking band in a *passing* run means
 
 Given V1, a quarantined P0 or P1 appearing in a green run cannot be a failing
 blocker. It is one of two things, and both are worth saying:
@@ -848,7 +848,7 @@ conclusions stop holding", and there is no evidence yet for a different number.
 **It is configured rather than fixed**, and the first live corpus is what will
 say whether 0.10 is right.
 
-#### 4.9.2.1 The ceiling is 0.20, and a disagreement earns two more observations
+##### 4.9.2.1 The ceiling is 0.20, and a disagreement earns two more observations
 
 Decided 2026-10-01 by the project owner.
 
@@ -882,7 +882,7 @@ has failed.
 | 2 disagree | 67 percent | **Yes, two more** | As above |
 | 3 disagree | 100 percent | **Yes, two more** | "Always" on three attempts is a weaker claim than on five |
 
-##### Why this is wider than the rule it replaces
+###### Why this is wider than the rule it replaces
 
 **The earlier rule escalated only on exactly one disagreement**, on the ground
 that 67 and 100 percent are already established far above any ceiling. That
@@ -945,7 +945,7 @@ Section 4.9.4 already records `score_spread` and gates nothing on it, which is
 that ordering already implemented; a verdict crossing the threshold is a verdict
 disagreement and the machinery above already carries it.
 
-#### 4.9.2.2 Where the escalation rule lives, and who calls it
+##### 4.9.2.2 Where the escalation rule lives, and who calls it
 
 The rule is a measurement policy, so it belongs to the harness beside the
 ceiling it serves: `cmn.observations.further_observations` takes the outcomes
@@ -977,7 +977,7 @@ same reason.
 calling it, which is the division above restated as two cases: a rule nothing
 calls and a loop that decides for itself are the two ways this could be wrong.
 
-##### 4.9.2.2.1 An observation nothing measured is not a failure, and earns nothing
+###### 4.9.2.2.1 An observation nothing measured is not a failure, and earns nothing
 
 Found 2026-11-06, in a run judging gemini's recorded `134205` with claude. The
 judge rejected every request, so each of the three observations was an
@@ -1004,7 +1004,7 @@ one, and it does not disagree with anything.
 `None` for an unmeasured observation (`AP-Model-QC` `consumer_ci.md` section
 6.4.5).
 
-#### 4.9.2.3 A debug run may set the total a failure escalates to
+##### 4.9.2.3 A debug run may set the total a failure escalates to
 
 Decided 2026-11-19 by the project owner, for rerunning grok's `154202`, which
 failed one observation in five in a regression run.
@@ -2434,7 +2434,7 @@ A **diagnostic run uses none of these.** It returns pytest's exit status, becaus
 
 **Defaults fail safe.** `--mode` defaults to `replay` so no unconfigured invocation can spend quota or emit an unmarked live result. `--extra-columns` defaults to `reject`. `--engine` defaults to `gemini` but emits a **WARNING into the artifact** when defaulted, so a cloned repository running unconfigured produces a record saying so (A7.4).
 
-#### 7.4.1 Choosing the default is not defaulting
+### 7.4.1 Choosing the default is not defaulting
 
 Corrected 2026-09-28, found in the output of the first paid run.
 
@@ -2452,7 +2452,7 @@ reader to ignore the one line that says a record is not what it appears to be.
 and the only engine with a funded credential, so nearly every live run this
 project will ever make names the default explicitly.
 
-##### Why the existing case did not catch it
+#### Why the existing case did not catch it
 
 `112312` asserted that `build_invocation({"engine": "openai"})` is quiet. `openai`
 is not the default, so the case proved only that an explicitly NON-default engine
@@ -3223,7 +3223,7 @@ Band P1: 11 total, 11 executed, 8 passed, 3 failed, 0 skipped
 Band P1: execution pass 72.7% (8 of 11), total pass 72.7% (8 of 11)
 ```
 
-##### 7.11.3 A skip names its own cause, by code, counted
+#### 7.11.3 A skip names its own cause, by code, counted
 
 Added 2026-10-09 at the project owner's instruction, after a line read:
 
@@ -3268,7 +3268,7 @@ behind a prerequisite that did not hold, a known failure in quarantine, and for 
 ours. The first two were right because each mapped to exactly one code. The
 third covered nineteen.
 
-##### 7.11.4 The reporting is an API the bands call, not prose each band carries
+#### 7.11.4 The reporting is an API the bands call, not prose each band carries
 
 **At the project owner's instruction**: move as much of the logging out of the
 band jobs as possible and have each band call it, so a fail, a skip and a pass
@@ -3325,7 +3325,7 @@ summary, which is what a reader sees without opening the log.
 `MQC_CMN_UNI_112332` asserts the arithmetic, including that nothing executed
 yields no rate and that a dependency skip stays out of the denominator.
 
-##### 7.11.5 A pass with a warning has its own row
+#### 7.11.5 A pass with a warning has its own row
 
 Added 2026-11-06 at the project owner's ruling (`harness_test_taxonomy.md`
 section 5.1.2). **A case that passed because the answer corrected itself is
@@ -5016,7 +5016,7 @@ from the skip denominator: a foundational failure cascading into ten skips must
 not also breach the skip ceiling, adding a derived failure on top of the real
 one and pointing diagnosis at the environment.
 
-#### 10.28.2.1 Replay probes the dependent; live always skips
+##### 10.28.2.1 Replay probes the dependent; live always skips
 
 Added 2026-10-07 at the project owner's instruction, who named the case section
 10.28.1 does not cover: **a P1 whose P0 foundation failed may have its own
@@ -5032,7 +5032,7 @@ nothing can tell which **without running the dependent**.
 | The dependent fails | For the foundation's reason | For its own |
 | Counting it | Double-counts one behaviour | Loses a finding until the next round trip |
 
-##### The resolution is to measure it and count it nowhere
+###### The resolution is to measure it and count it nowhere
 
 The project already separates a measurement from a verdict: a manual selection
 yields **no verdict** rather than a misleading green, and `gated: false` marks a
@@ -5047,7 +5047,7 @@ result that is not durable. A probed dependent is that kind of measurement.
 **So nothing is double-counted**, because a probe enters no aggregate, and the
 dependent's own defect is visible on the first run rather than the second.
 
-##### Replay probes and live skips, because cost is the only objection left
+###### Replay probes and live skips, because cost is the only objection left
 
 **The information is free in replay and is not free live.** A replay run spends
 no candidate quota, so probing costs nothing and the CI bands run replay. A
@@ -5069,7 +5069,7 @@ reasoning a reader needs in order to follow the correction.
 behind a flag, and probing live always. Both were rejected on cost, the second
 flatly and the first because a flag nobody passes is a feature nobody has.
 
-#### 10.28.2.2 The word was two concepts, and one of them was never wired
+##### 10.28.2.2 The word was two concepts, and one of them was never wired
 
 Added 2026-10-11 at the project owner's instruction, who asked what a probe is
 and found two answers.
@@ -5105,7 +5105,7 @@ Both passed throughout. **A registry entry nothing produces reads as a shipped
 mechanism**, which is the third kind of hole `testing-standards.md` names and
 the one this project finds most often.
 
-#### 10.28.2.3 So CI reports pass, fail and skip, and nothing else
+##### 10.28.2.3 So CI reports pass, fail and skip, and nothing else
 
 **The project owner's rule: the only pass, fail and skip acceptable for
 statistics are CI's.** An unattributed result is not a statistic, so CI must not
@@ -5150,7 +5150,7 @@ corpus obligation rather than a verdict rule: the register says when a finding
 resolved, and the recordings taken before that date against the same foundation
 are the ones to retake.
 
-##### It fits the outcome registry rather than extending the machinery
+###### It fits the outcome registry rather than extending the machinery
 
 `cmn/layers.py` registers every outcome with its treatment in all four
 denominators and **refuses a registration that omits one**, which is exactly
@@ -5158,7 +5158,7 @@ the extension point this needs: `unattributed` declares false in all four. No
 denominator learns a special case, and the refusal guarantees a later outcome
 cannot be added without deciding what it counts toward.
 
-##### Why dispatching is safe, checked rather than assumed
+###### Why dispatching is safe, checked rather than assumed
 
 `depends_on` declares a **result** presupposition, not data flow: the carry file
 moves outcomes and never responses. Fifty-eight dependencies were read and
@@ -5167,7 +5167,7 @@ everything it needs. A dependent written to read a foundation's response would
 produce a meaningless red, and `framework-rules.md` already forbids that
 coupling.
 
-#### 10.28.2.4 The activity is an inquest, and the outcome is what it returns
+##### 10.28.2.4 The activity is an inquest, and the outcome is what it returns
 
 Corrected 2026-10-11 by the project owner, who observed that `probe` is right
 for asking a model its version and whether it answers at all, and wrong for
@@ -5196,7 +5196,7 @@ registered term from the everyday verb. `inquest` appears nowhere in either
 repository, nowhere in pytest's vocabulary and nowhere in Python's, and it means
 an inquiry opened because something failed, which is precisely the trigger.
 
-##### What carries the name
+###### What carries the name
 
 | Surface | Before | After |
 |---|---|---|
@@ -5299,7 +5299,7 @@ unrelated reasons:
 this exact class in this project, after the setup-phase skip in 10.28.5 and the
 absent-versus-unscored rubric in 4D.2.
 
-#### 10.28.6.1 This was not theoretical, it was the default
+##### 10.28.6.1 This was not theoretical, it was the default
 
 `pytest-randomly` is a **declared dependency** and is pinned precisely so the
 suite shuffles order and catches tests that depend on each other. The cascade
@@ -5313,7 +5313,7 @@ happened to order the bases first.
 **The green run was the accident.** A mechanism that works when the shuffle is
 kind is not a mechanism.
 
-#### 10.28.6.2 Ask at collection, where the question has an answer
+##### 10.28.6.2 Ask at collection, where the question has an answer
 
 At collection the whole population is known, so both questions become
 answerable and they separate:
@@ -5331,7 +5331,7 @@ order as it needs and no more. Independent cases stay shuffled.
 foundational is a design error in the cases, and silently picking one to run
 first would make it survive.
 
-#### 10.28.6.3 What runtime is left to decide
+##### 10.28.6.3 What runtime is left to decide
 
 Only the outcome. After reordering, an identifier still absent from
 `_BASE_OUTCOMES` means the base did not run, which is the same conclusion as
@@ -5731,7 +5731,7 @@ call it with their own root, which is the arrangement section 5.1 of
 `consumer_ci.md` describes. The consumer had the same stale header in its own
 cache and would have failed identically once its resolver let it reach Gate 2.
 
-#### 10.37 The configuration travels inside the distribution
+### 10.37 The configuration travels inside the distribution
 
 Added 2026-09-28, from the first CI run in which a judged case was replayable.
 
@@ -6016,7 +6016,7 @@ whose thinking cannot be disabled.
 So an unpriced model with a ceiling set **stops the run**, and the two conditions
 are separate cases.
 
-### 12.4.1 A recording the escalation has never drawn can be stale in silence
+#### 12.4.1 A recording the escalation has never drawn can be stale in silence
 
 Found on 2026-10-06, while widening the escalation rule at 4.9.2.1.
 
@@ -6036,7 +6036,7 @@ answer one question by construction: a differing hash means some of them answer
 a question the corpus no longer asks, and a store half refreshed is worse than
 one wholly stale, because the half that loads looks current.
 
-### 12.4.2 A judgement the escalation never drew can score a response the store no longer holds
+#### 12.4.2 A judgement the escalation never drew can score a response the store no longer holds
 
 Added 2026-11-01, closing the half 12.4.1 left open.
 
@@ -6061,7 +6061,7 @@ the guard sits at the moment of reading, so a recording nothing reads is
 guarded by nothing. The remedy is the same too, which is to read the store
 rather than a run.
 
-#### The stored prompt is what makes it checkable from the files
+##### The stored prompt is what makes it checkable from the files
 
 `tier2_execution.md` section 7.9.4 stores the rendered judge request beside the
 hash, and **that prompt carries the candidate response verbatim**. So a
@@ -6088,7 +6088,7 @@ never be drawn and the hash guard can therefore never refuse it. It is the
 partial refresh seen from the other end, a judgement outliving the response it
 scored rather than scoring a replaced one.
 
-#### What the shipped store measures, and why that is the figure to state
+##### What the shipped store measures, and why that is the figure to state
 
 Measured on 2026-11-01, before the check was written, so the subsection states
 what the store does rather than what it should do:
