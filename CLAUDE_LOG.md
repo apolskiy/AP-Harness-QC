@@ -17847,3 +17847,15 @@ attach it in the shared reporting hook. The heading row moved to 2C, and 2B
 keeps the gap that remains, that nothing reports a new disagreement. Section
 3's row naming `gemini-3.8-flash` as pinned had been false since 2026-11-05,
 and now names the four flagships the recordings were made against, unpinned.
+
+## 2026-12-01: a precondition failure carries no taxonomy code
+
+**The entry above read the owner's ruling as asking for a code, and it did
+not.** Asked to start registering one, the project owner answered:
+"Precondition failures run as separate subjobs, we know they are unit tests.
+And they have that information in their name. Why would there be a need for a
+separate set of codes?" And: "only difference is they run on replay not live
+engines." The job and the layer token in the case name already
+identify a precondition failure as a unit or system test to investigate on our
+side, so a code would restate them. The 2B row moved to 2A as settled, no
+code, and nothing was registered or implemented.
