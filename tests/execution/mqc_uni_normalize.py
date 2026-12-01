@@ -3,14 +3,16 @@
 """Unit cases for the provider-neutral records every adapter's output is converted into.
 
 Created: 2026-09-26
-Last updated: 2026-10-21
+Last updated: 2026-12-01
 
 Its cases check ``ToolCall`` and ``NormalizedResponse`` in
 :mod:`execution.normalize`. Tool arguments are parsed from a JSON string or an
 object, anything else is a model finding, and call order is kept. A response
 missing a canonical field, or carrying an unregistered mode or finish reason, is
 rejected, and a valid one records the resolved model version, no vendor type and
-a pointer to the raw payload rather than the payload.
+a pointer to the raw payload rather than the payload. A serving fingerprint
+survives the stored mapping, and a mapping stored without one rebuilds with it
+empty.
 
 Every adapter returns these records and Tier 3 reads nothing else, so a defect
 here reaches every evaluation. Its cases are listed in the block below,
@@ -49,6 +51,8 @@ A failure here is **not a model finding**, so the module carries no priority mar
 #   113407  records_both_when_resolved_differs_from_requested
 #   113408  no_vendor_type_appears_in_normalized_output
 #   113412  raw_reference_is_a_pointer_not_a_payload
+#   113421  a_serving_fingerprint_survives_the_stored_round_trip
+#   113422  a_recording_without_a_fingerprint_replays_it_as_empty
 # ------------------------------------------------------------ end of cases
 
 from typing import Any
@@ -336,3 +340,28 @@ class TestMQCNormalizedResponseShape:
         reference = _response().raw_reference
         assert isinstance(reference, str)
         assert reference
+
+    def MQC_EXE_UNI_113421_a_serving_fingerprint_survives_the_stored_round_trip(self) -> None:
+        """A fingerprint is kept through the stored mapping and the record rebuilt from it.
+
+        Design: ``tier2_execution.md`` section 4.1.1.
+
+        Returns:
+            None
+        """
+        stored = _response(system_fingerprint="fp_9a1b2c").as_mapping()
+        rebuilt = NormalizedResponse.from_mapping(stored)
+        assert (stored.get("system_fingerprint"), rebuilt.system_fingerprint) == (
+            "fp_9a1b2c", "fp_9a1b2c")
+
+    def MQC_EXE_UNI_113422_a_recording_without_a_fingerprint_replays_it_as_empty(self) -> None:
+        """A mapping stored before the field existed rebuilds with it empty.
+
+        Design: ``tier2_execution.md`` section 4.1.1.
+
+        Returns:
+            None
+        """
+        stored = _response().as_mapping()
+        stored.pop("system_fingerprint", None)
+        assert NormalizedResponse.from_mapping(stored).system_fingerprint == ""

@@ -3,10 +3,11 @@
 """The provider-neutral records every model response is converted into.
 
 Created: 2026-09-26
-Last updated: 2026-10-21
+Last updated: 2026-12-01
 
 This file contains :class:`NormalizedResponse`, one response as text, tool
-calls, finish reason, token usage, model identity and any provider refusal,
+calls, finish reason, token usage, model identity, the serving fingerprint
+where the provider gives one, and any provider refusal,
 with the conversions to and from the mapping the fixture store keeps; and
 :class:`ToolCall`, one tool invocation the model intended, captured and never
 executed. ``registered_finish_reasons`` and ``registered_execution_modes``
@@ -153,6 +154,10 @@ class NormalizedResponse:
             same**, so a later change of requirements is a re-reading of the
             corpus rather than a re-run of it.
         raw_reference (str): Pointer to the stored original.
+        system_fingerprint (str): The provider's identifier of the
+            configuration that served the response, verbatim, and empty where
+            the provider gives none. Evidence only: nothing reads it to decide
+            an outcome (design section 4.1.1).
     """
 
     case_id: str
@@ -175,6 +180,7 @@ class NormalizedResponse:
     cached_input_tokens: int = 0
     block_reason: str = ""
     block_stage: str = ""
+    system_fingerprint: str = ""
 
     @property
     def usage(self) -> TokenUsage:
@@ -243,6 +249,7 @@ class NormalizedResponse:
             "duration_ms": self.duration_ms,
             "finish_reason": self.finish_reason,
             "raw_reference": self.raw_reference,
+            "system_fingerprint": self.system_fingerprint,
             "tool_calls": [
                 {
                     "tool_name": call.tool_name,
@@ -291,6 +298,7 @@ class NormalizedResponse:
                 duration_ms=int(payload["duration_ms"]),
                 finish_reason=str(payload["finish_reason"]),
                 raw_reference=str(payload["raw_reference"]),
+                system_fingerprint=str(payload.get("system_fingerprint", "") or ""),
                 tool_calls=[
                     ToolCall.from_provider(
                         tool_name=entry["tool_name"],

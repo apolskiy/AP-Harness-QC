@@ -313,8 +313,41 @@ remembered to add it to one list.
 | `duration_ms` | `int` | Normalized downstream, not here |
 | `finish_reason` | `str` | Normalized across providers |
 | `raw_reference` | `str` | Pointer to the stored original, never the object itself |
+| `system_fingerprint` | `str` | The provider's identifier of the configuration that served the response, empty where it gives none (section 4.1.1) |
 
 `raw_reference` is a pointer rather than an embedded payload. Carrying the vendor object forward would defeat section 2, but discarding it entirely would make a normalization defect undiagnosable.
+
+#### 4.1.1 The serving fingerprint is recorded where the provider gives one
+
+Added 2026-12-01 at the project owner's ruling. **What is wrong:** grok failed
+case repository case `134408` on 2 of 10 observations in one run and passed
+every observation of three runs eleven hours later, and the record could not
+say whether the same model build served both. **Why:** a Chat Completions
+response names its serving configuration in `system_fingerprint`, and the
+adapter read the response id and the resolved model from the same body and
+not that field. The wire capture keeps response headers, which show the edge
+and the request id, but never reads a successful response's body (section
+7.15.6), and no header names the build.
+
+**The chat-completions adapter records `system_fingerprint` on the normalized
+response**, verbatim, and empty where the provider sends none or a null. It
+goes wherever the normalized response goes: every recording and every
+exchange report. **The other adapters record it empty.** openai's Responses
+API, claude's Messages API and gemini carry no such field, and gemini's
+`model_version` is already `resolved_model`.
+
+**A recording made before the field existed replays with it empty**, read
+with a default as `cached_input_tokens` was, so no recording is made stale and
+nothing is re-recorded. It is evidence and never an input: nothing reads it to
+decide an outcome, and it is not part of the request hash.
+
+| Case | Asserts |
+|---|---|
+| `113041` | grok's adapter records the response's `system_fingerprint` verbatim, and empty where the field is null |
+| `113421` | A fingerprint survives the record's conversion to its stored mapping and back |
+| `113422` | A stored mapping without the key rebuilds with the fingerprint empty |
+
+Requirement: `MQC_REQ_HAR_EXE_0160`.
 
 ### 4.2 `ToolCall`
 
@@ -2955,6 +2988,8 @@ the twenty-first check and any fifth engine are in the partition
 | `113418` | N | `a_mode_of_dry_run_is_rejected` |
 | `113419` | N | `an_empty_mode_is_rejected` |
 | `113420` | N | `an_upper_case_mode_is_rejected` |
+| `113421` | P | `a_serving_fingerprint_survives_the_stored_round_trip` (4.1.1) |
+| `113422` | B | `a_recording_without_a_fingerprint_replays_it_as_empty` (4.1.1) |
 | `113411` | N | `finish_reason_outside_the_registered_set_is_rejected` |
 | `113412` | P | `raw_reference_is_a_pointer_not_a_payload` |
 | `113608` | P | `different_requests_hash_differently` |
@@ -2999,6 +3034,7 @@ the twenty-first check and any fifth engine are in the partition
 | ~~`113003`~~ | | ~~`openai_absent_tool_calls_field_yields_an_empty_list`~~. **Retired 2026-11-06** for the same reason, superseded by `113028` on Chat Completions and `113031` on Responses |
 | `113027` | P | `grok_maps_the_superseded_tool_call_finish_reason` |
 | `113028` | B | `grok_absent_tool_calls_field_yields_an_empty_list` |
+| `113041` | P | `grok_records_the_serving_fingerprint` (4.1.1) |
 | `113029` | P | `openai_sends_the_system_instruction_as_an_input_role` |
 | `113030` | P | `openai_offers_a_tool_flat_and_unstrict` |
 | `113031` | B | `openai_a_response_with_no_function_call_yields_an_empty_list` |
@@ -3257,7 +3293,7 @@ nothing. Each case leaves exactly one mechanism able to catch it.
 
 Its failure means the canonical shape does not hold across adapters, so every downstream evaluator result would be comparing responses that were never made comparable. Dependents do not execute.
 
-**Inventory: 278 cases, 131 negative, 131 positive, 16 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
+**Inventory: 281 cases, 131 negative, 133 positive, 17 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
 
 ## 11. Traceability
 

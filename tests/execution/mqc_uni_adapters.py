@@ -3,7 +3,7 @@
 """Unit cases for what each provider adapter does differently from the others.
 
 Created: 2026-09-26
-Last updated: 2026-11-06
+Last updated: 2026-12-01
 
 Its cases check the adapters in ``execution/adapters/``, ``ClaudeAdapter``,
 ``OpenAIAdapter``, ``GeminiAdapter`` and ``GrokAdapter`` on the shared
@@ -47,6 +47,7 @@ A failure here is **not a model finding**, so the module carries no priority mar
 # TestMQCChatCompletionsAdapter
 #   113027  grok_maps_the_superseded_tool_call_finish_reason
 #   113028  grok_absent_tool_calls_field_yields_an_empty_list
+#   113041  grok_records_the_serving_fingerprint
 # TestMQCGeminiAdapter
 #   113004  gemini_reads_the_resolved_version_from_its_own_field
 #   113005  gemini_reconciles_a_stop_reason_carrying_captured_calls
@@ -411,6 +412,19 @@ class TestMQCChatCompletionsAdapter:
         assert response.choices[0].message.tool_calls is None
         normalized = GrokAdapter().normalize_response(response, _CASE_ID)
         assert not normalized.tool_calls
+
+    def MQC_EXE_UNI_113041_grok_records_the_serving_fingerprint(self) -> None:
+        """The response's ``system_fingerprint`` is recorded verbatim, and a null as empty.
+
+        Design: ``tier2_execution.md`` section 4.1.1.
+
+        Returns:
+            None
+        """
+        served = GrokAdapter().normalize_response(
+            openai_response(system_fingerprint="fp_9a1b2c"), _CASE_ID)
+        unstated = GrokAdapter().normalize_response(openai_response(), _CASE_ID)
+        assert (served.system_fingerprint, unstated.system_fingerprint) == ("fp_9a1b2c", "")
 
 
 class TestMQCGeminiAdapter:

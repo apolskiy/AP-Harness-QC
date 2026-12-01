@@ -3,7 +3,7 @@
 """The shared adapter for every provider that serves the OpenAI Chat Completions API.
 
 Created: 2026-09-25
-Last updated: 2026-11-26
+Last updated: 2026-12-01
 
 This file contains :class:`OpenAICompatibleAdapter`, which implements the
 interface in :mod:`execution.adapters.base` against the Chat Completions API
@@ -318,6 +318,9 @@ class OpenAICompatibleAdapter(ConfiguredAdapter):
                 finish_reason=_FINISH_REASONS.get(choice.finish_reason, "unknown"),
                 raw_reference=self.raw_reference_of(response),
                 resolved_model=self.resolve_model_version(response),
+                # VERBATIM, EMPTY FOR A NULL. Evidence of which configuration
+                # served the call; nothing decides on it (section 4.1.1).
+                system_fingerprint=str(getattr(response, "system_fingerprint", None) or ""),
             ),
         )
 

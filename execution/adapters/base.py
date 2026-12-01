@@ -3,7 +3,7 @@
 """The interface every model provider adapter implements, and the code they share.
 
 Created: 2026-09-26
-Last updated: 2026-11-26
+Last updated: 2026-12-01
 
 This file contains :class:`ProviderAdapter`, the abstract interface an adapter
 fills in, composing a request from a case, dispatching it once, normalizing
@@ -313,6 +313,8 @@ class ProviderFacts:
         finish_reason (str): Already mapped into the canonical vocabulary.
         raw_reference (str): Pointer to the stored original, never the payload.
         resolved_model (str): What the provider reported serving (A8).
+        system_fingerprint (str): The provider's identifier of the serving
+            configuration, empty where it gives none (design section 4.1.1).
     """
 
     text: str
@@ -328,6 +330,7 @@ class ProviderFacts:
     usage: TokenUsage = field(default_factory=TokenUsage)
     block_reason: str = ""
     block_stage: str = ""
+    system_fingerprint: str = ""
 
 
 class ConfiguredAdapter(ProviderAdapter):
@@ -759,6 +762,7 @@ class ConfiguredAdapter(ProviderAdapter):
             duration_ms=0,
             finish_reason=facts.finish_reason,
             raw_reference=facts.raw_reference,
+            system_fingerprint=facts.system_fingerprint,
         )
 
 

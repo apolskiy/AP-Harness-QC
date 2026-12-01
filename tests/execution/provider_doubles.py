@@ -3,7 +3,7 @@
 """Fake provider responses and errors, shaped like each real SDK, for the adapter cases.
 
 Created: 2026-09-26
-Last updated: 2026-11-06
+Last updated: 2026-12-01
 
 This file contains builders for each provider's response, error and judgement,
 such as :func:`claude_response`, :func:`openai_error` and
@@ -286,6 +286,8 @@ class _OpenAIResponse:
         usage (_Usage): Token counts.
         id (str): The pointer normalization keeps.
         invocations (list): Tools an adapter tried to execute.
+        system_fingerprint (Optional[str]): The serving configuration, null
+            where the provider states none.
     """
 
     choices: list[_OpenAIChoice]
@@ -293,6 +295,7 @@ class _OpenAIResponse:
     usage: _Usage
     id: str
     invocations: list[str]
+    system_fingerprint: Optional[str] = None
 
 
 @dataclass
@@ -470,6 +473,7 @@ def openai_response(
     resolved_model: str = _DEFAULT_MODEL,
     finish_reason: Optional[str] = None,
     arguments_text: Optional[str] = None,
+    system_fingerprint: Optional[str] = None,
 ) -> _OpenAIResponse:
     """Build an OpenAI response double.
 
@@ -481,6 +485,8 @@ def openai_response(
         finish_reason (Optional[str]): Overrides the derived reason.
         arguments_text (Optional[str]): Raw argument text, where the case is
             about a string the model malformed.
+        system_fingerprint (Optional[str]): The serving configuration, null
+            by default as where the provider states none.
 
     Returns:
         _OpenAIResponse: The double.
@@ -510,6 +516,7 @@ def openai_response(
         usage=_Usage(),
         id="chatcmpl-0001",
         invocations=log.invocations,
+        system_fingerprint=system_fingerprint,
     )
 
 

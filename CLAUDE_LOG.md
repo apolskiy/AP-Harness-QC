@@ -17788,3 +17788,30 @@ quotation marks inside a span still read; and a span reaching the document
 named after it, NOT CAUGHT until `114707` gained a span whose document is named
 only after it. Uninjected control: 3 of 3. Pairing by width is not injected:
 no answer recorded so far mixes runs of two widths.
+
+## 2026-12-01: a response records its serving fingerprint
+
+**Found comparing grok's wire records for the case repository's `134408`.**
+The failing run, 46483289092, sent all ten calls through Cloudflare edge DFW,
+and both failures came on the xAI backend path whose responses carry no
+`traceparent` header, 2 of 10 there against 0 of 9 on the other. Three reruns
+eleven hours later passed every observation through SEA and IAD. The headers
+name the edge and the request, and none names the model build. xAI states that
+in the body's `system_fingerprint`, which the wire capture deliberately never
+reads for a 2xx.
+
+**At the owner's ruling it is recorded on the normalized response**, not the
+wire record: the adapter already parses that body, and the field then reaches
+every recording as well as the exchange report. The wire transport stays as
+it is, reading no successful body. Only the chat-completions protocol carries
+the field; openai's Responses API, claude and gemini carry none, and gemini's
+`model_version` is already the resolved model. Old recordings read it with a
+default and replay unchanged.
+
+**Before the implementation the three cases broke**, the field being absent.
+**Six injections, all CAUGHT:** the adapter dropping the fingerprint, or
+writing a null as the text `None`, caught by `113041`; `build_response`
+dropping it, caught by `113041`; the stored mapping dropping it and the
+rebuild ignoring it, caught by `113421`; the rebuild requiring the key, caught
+by `113422`. Uninjected control: 3 of 3. No mutation audit covers the three
+production modules, so nothing was re-declared.

@@ -29,6 +29,25 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### A response records its serving fingerprint, 2026-12-01
+
+**Why.** grok failed the case repository's `134408` on 2 of 10 observations in
+one run and passed every observation of three runs eleven hours later.
+Nothing recorded could say whether the same model build served both: the wire
+capture keeps headers and never reads a successful body, and the adapter read
+the response id and resolved model from that body but not `system_fingerprint`.
+
+**What changed.**
+- `NormalizedResponse` and `ProviderFacts` carry `system_fingerprint`. The
+  chat-completions adapter, grok's, fills it verbatim from the response, and
+  empty for a null. The other adapters leave it empty, since their responses
+  carry no such field.
+- It goes into every recording and exchange report. A recording made before it
+  existed replays with it empty, so nothing is re-recorded, and it is not part
+  of the request hash.
+- Cases `113041`, `113421` and `113422`. `tier2_execution.md` section 4.1.1,
+  `MQC_REQ_HAR_EXE_0160`; the README counts 1242 cases and 470 requirements.
+
 ### A code span encloses an attributed instruction, 2026-11-30
 
 **Why.** gemini's three recorded answers to the case repository's `154501`
