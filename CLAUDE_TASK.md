@@ -34,7 +34,6 @@ becomes a question.
 
 | Item | Done when |
 |---|---|
-| The wire capture and the runner fingerprint, `tier2_execution.md` section 7.15 and `cmn_verdict_and_cli.md` section 5.6.5 | The 20 inventoried cases fail first, each is verified by injection, the implementation makes them pass, the unit suite exits 0, and the README and CHANGELOG state the new counts |
 
 
 ## Waiting
