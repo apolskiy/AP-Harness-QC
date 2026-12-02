@@ -17859,3 +17859,34 @@ engines." The job and the layer token in the case name already
 identify a precondition failure as a unit or system test to investigate on our
 side, so a code would restate them. The 2B row moved to 2A as settled, no
 code, and nothing was registered or implemented.
+
+## 2026-12-02: gemini and the judge move to gemini-4-carbon
+
+**Google's notice:** `gemini-4-argon` is deprecated from 2026-12-15, and every
+request for it then redirects to `gemini-4-carbon`. The project owner asked
+whether to change now, and asked first that carbon's availability be tested.
+A scratch script asked the API for both models' metadata and sent each a
+one-word prompt: both were listed at version 3.0, and each request resolved to
+the model asked for, so carbon is served as itself and argon was not yet
+redirected. The owner then ruled to go ahead.
+
+**Changed now rather than at the redirect**, because the redirect would change
+the candidate and the judge under the record with no configuration change
+saying so. The roster entry, the judge entry and the adapter's fallback
+default name carbon. Carbon is priced at the provider's standard rates, read
+from its pricing page the same day: $4.00, $20.00 and $0.20 per million
+tokens, one window, no free tier. Argon's price entry stays for its
+recordings. The metadata version is the same for both models, so it cannot
+tell them apart; the resolved model name can, and that is what the harness
+records.
+
+**One case named the configured model and failed on the change:**
+`450005` asserted that a live gemini run asks the provider for
+`gemini-4-argon`, read from the roster, and now asserts carbon. Literal model
+names in test doubles and in design-document examples describe what they were
+written against and stay.
+
+**What follows is the case repository's**, in the order the owner's rules
+give: a gemini `live -> live` run on its own first, then calibration of the
+carbon judge, then the judgements of the other three engines made again and a
+full replay per engine.

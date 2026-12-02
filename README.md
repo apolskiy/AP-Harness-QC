@@ -45,9 +45,9 @@ on each new model went through the adapters.
 |---|---|---|
 | openai | `gpt-6-astra`, over the Responses API since 2026-11-06 | `gpt-4.1` over Chat Completions, to 2026-11-05 |
 | claude | `claude-opus-5-5` | Unchanged |
-| gemini | `gemini-4-argon` | `gemini-3.8-flash`, to 2026-11-05 |
+| gemini | `gemini-4-carbon` | `gemini-4-argon`, to 2026-12-02; `gemini-3.8-flash`, to 2026-11-05 |
 | grok | `grok-4.7` | Unchanged |
-| **Judge** | **gemini, `gemini-4-argon`** | `gemini-3.8-flash`, to 2026-11-05 |
+| **Judge** | **gemini, `gemini-4-carbon`** | `gemini-4-argon`, to 2026-12-02; `gemini-3.8-flash`, to 2026-11-05 |
 
 Any rostered engine declaring structured output may judge instead, through
 `--judge-engine`, and it judges with its own default model above.

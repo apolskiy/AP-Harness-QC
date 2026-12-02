@@ -19,7 +19,12 @@ engines:
     # MOVED 2026-11-05 from gemini-3.8-flash to the provider's flagship, which
     # the check before every live run outside CI confirms (A3, revision of
     # 2026-11-05). Not on the free tier, so this engine is paid from here on.
-    model: gemini-4-argon
+    # MOVED 2026-12-02 from gemini-4-argon to gemini-4-carbon. The provider
+    # deprecates argon on 2026-12-15 and redirects every request for it to
+    # carbon, so recordings made against argon would describe a model nobody
+    # can reach. Carbon was confirmed served as itself the same day: a request
+    # for it resolved to gemini-4-carbon.
+    model: gemini-4-carbon
     # 4.0s, AND A FAILED ATTEMPT TO WIDEN IT IS WHY THIS COMMENT EXISTS.
     # Recording met QC_HARNESS_RATE_LIMIT on most cases, and 4.0s is 15
     # requests a minute, so the pace looked like the cause. It was not:
@@ -93,7 +98,11 @@ judge:
   # MOVED 2026-11-05 with the gemini candidate, so the judge is the provider's
   # flagship too, and every stored judgement is made again (A3, revision of
   # 2026-11-05).
-  model: gemini-4-argon
+  #
+  # MOVED 2026-12-02 to gemini-4-carbon with the gemini candidate, for the
+  # deprecation recorded on the roster entry. The judge is recalibrated and
+  # every judgement it made is made again.
+  model: gemini-4-carbon
 
 # ADAPTERS THAT SHIP AND ARE DELIBERATELY NOT SELECTABLE. A registered adapter
 # absent from the roster above cannot be selected, and before this existed

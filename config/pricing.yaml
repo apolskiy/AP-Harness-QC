@@ -65,6 +65,20 @@ models:
         cached_input: 0.20
     thinking_billed_as: output
 
+  # GEMINI-4-CARBON, PRICED 2026-12-02 when it replaced argon as the gemini
+  # candidate and judge. The provider's standard tier lists one window with no
+  # published change and no context-length tier, and the model is absent from
+  # the free tier. Argon stays above, because its recordings were priced at it.
+  gemini-4-carbon:
+    source: https://aistudio.google.com/docs/pricing
+    tiers:
+      - priced_on: 2026-12-02
+        effective_from: 2026-12-02
+        input: 4.00
+        output: 20.00
+        cached_input: 0.20
+    thinking_billed_as: output
+
   gemini-2.5-flash:
     source: https://ai.google.dev/gemini-api/docs/pricing
     # RETIRED, AND PRICED ANYWAY. DESIGN.md section 2.2 records that this model

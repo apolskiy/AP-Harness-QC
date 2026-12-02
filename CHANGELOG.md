@@ -29,6 +29,24 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### gemini and the judge move to gemini-4-carbon, 2026-12-02
+
+**Why.** Google deprecates `gemini-4-argon` on 2026-12-15 and from then
+redirects every request for it to `gemini-4-carbon`. Recordings and
+judgements made against argon would describe a model that no longer answers,
+and the judge would change under the record without a configuration change
+saying so. A request for carbon on 2026-12-02 resolved to `gemini-4-carbon`,
+so the model is served as itself.
+
+**What changed.**
+- `config/engines.yaml` names `gemini-4-carbon` for the gemini candidate and
+  the judge, and the adapter's fallback default follows it.
+- `config/pricing.yaml` prices carbon at the provider's standard rates, $4.00
+  input, $20.00 output and $0.20 cached input per million tokens. Argon's
+  entry stays, its recordings having been priced at it.
+- The README's model table names carbon, with argon as the previous model to
+  2026-12-02.
+
 ### A response records its serving fingerprint, 2026-12-01
 
 **Why.** grok failed the case repository's `134408` on 2 of 10 observations in

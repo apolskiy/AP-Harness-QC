@@ -3,7 +3,7 @@
 """The adapter that sends cases to Google's Gemini models and reads their replies.
 
 Created: 2026-09-26
-Last updated: 2026-11-26
+Last updated: 2026-12-02
 
 This file contains :class:`GeminiAdapter`, which implements the interface in
 :mod:`execution.adapters.base` against the Google Gen AI API. It composes and
@@ -57,7 +57,7 @@ _ENGINE_NAME: Final[str] = "gemini"
 # Supplied at execution time per B8, never hardcoded into a case. This is the
 # fallback when configuration names no model, so an unconfigured run is still
 # reproducible rather than failing at the boundary.
-_DEFAULT_MODEL: Final[str] = "gemini-4-argon"
+_DEFAULT_MODEL: Final[str] = "gemini-4-carbon"
 
 # This provider's finish reasons, mapped into the canonical vocabulary. Three
 # distinct refusal-shaped outcomes collapse into one canonical value because the
