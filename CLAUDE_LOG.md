@@ -17887,6 +17887,8 @@ names in test doubles and in design-document examples describe what they were
 written against and stay.
 
 **What follows is the case repository's**, in the order the owner's rules
-give: a gemini `live -> live` run on its own first, then calibration of the
-carbon judge, then the judgements of the other three engines made again and a
-full replay per engine.
+give: calibration of the carbon judge first, then a gemini `live -> live` run
+on its own, then the judgements of the other three engines made again and a
+full replay per engine. The order first proposed put the live run ahead of
+calibration, and the owner corrected it: calibration needs no new recording,
+and a live run judged by an uncalibrated judge yields scores nobody can read.
