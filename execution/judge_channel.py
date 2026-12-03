@@ -3,7 +3,7 @@
 """The connection the LLM judge is called through, kept apart from the model under test.
 
 Created: 2026-09-26
-Last updated: 2026-11-21
+Last updated: 2026-12-03
 
 This file contains :class:`JudgeChannel`, which owns one judge engine's
 adapter and connection, paces its own requests, and through ``invoke`` returns
@@ -46,6 +46,7 @@ raises ``QC_HARNESS_BUDGET_EXHAUSTED`` once it is reached, sending nothing, and
 charges the run's ``spent`` with each live judgement's cost.
 """
 
+import dataclasses
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -54,6 +55,7 @@ from typing import Any, Optional
 
 from cmn.tokens import TokenUsage
 from cmn.config import (
+    DEFAULT_TIMEOUT_MS,
     load_engines,
     load_judge_engine,
     load_judge_model,
@@ -111,6 +113,9 @@ class JudgementPlan:
             charged after each live judgement; its pacing is not used. Absent
             means the judge spends against no ceiling. **Excluded from
             comparison and hashing**, being state rather than a choice.
+        timeout_ms (int): Every judge request's timeout. **Mirrors
+            `DispatchPlan.timeout_ms`**; :func:`judge_channel_from_roster` sets
+            it from the judge engine's roster entry (design section 7.15.7).
     """
 
     mode: str = "live"
@@ -119,6 +124,7 @@ class JudgementPlan:
     fill_gaps: bool = False
     record: bool = False
     budget: Optional[DispatchSession] = field(default=None, compare=False, hash=False)
+    timeout_ms: int = DEFAULT_TIMEOUT_MS
 
     def __post_init__(self) -> None:
         """Refuse a plan that cannot do what it says.
@@ -189,13 +195,15 @@ class JudgeChannel:
             keep_connection (bool): Whether to hold the connection between
                 judgements. Default false, matching the candidate rule in
                 design section 7.7.2.
-            plan (Optional[JudgementPlan]): How judgements are obtained.
-                Absent means live with no recording, against no ceiling.
+            plan (Optional[JudgementPlan]): How judgements are obtained, and
+                the timeout each judge request is sent with. Absent means live
+                with no recording, against no ceiling, at the default timeout.
 
         Returns:
             None
         """
-        self._adapter = adapter_for(engine)(model)
+        self._plan = plan or JudgementPlan()
+        self._adapter = adapter_for(engine)(model, timeout_ms=self._plan.timeout_ms)
         self._session = DispatchSession(spacing_sec=spacing_sec)
         self._keep_connection = keep_connection
         # WHAT THE JUDGE HAS COST SO FAR, accumulated because a run asks
@@ -206,7 +214,6 @@ class JudgeChannel:
         # THE HTTP ATTEMPTS OF THE LAST LIVE JUDGEMENT, until the pipeline
         # takes them through the binding (design section 7.15.1).
         self._wire_attempts: tuple[WireAttempt, ...] = ()
-        self._plan = plan or JudgementPlan()
         self._budget = self._plan.budget
         # THE CODE THE JUDGE STOPPED ON, held for the run (design section
         # 8.3.3). The count of consecutive failures lives on the session,
@@ -620,11 +627,12 @@ def judge_channel_from_roster(
         keep_connection (bool): Whether to hold the connection between
             judgements. Default false, matching the candidate rule.
         plan (Optional[JudgementPlan]): How judgements are obtained. Absent
-            means live with no recording.
+            means live with no recording. **Its timeout is replaced** by the
+            resolved engine's roster entry (design section 7.15.7).
 
     Returns:
-        JudgeChannel: Paced from the roster entry for the resolved engine, and
-        carrying its own adapter.
+        JudgeChannel: Paced and timed out from the roster entry for the
+        resolved engine, and carrying its own adapter.
 
     Raises:
         ValueError: With ``QC_HARNESS_PREFLIGHT_FAILURE`` when the roster
@@ -659,5 +667,8 @@ def judge_channel_from_roster(
         model=load_judge_model(roster_path, roster) if engine is None else None,
         spacing_sec=entry.spacing_sec if entry is not None else 0.0,
         keep_connection=keep_connection,
-        plan=plan,
+        plan=dataclasses.replace(
+            plan or JudgementPlan(),
+            timeout_ms=entry.timeout_ms if entry is not None else DEFAULT_TIMEOUT_MS,
+        ),
     )

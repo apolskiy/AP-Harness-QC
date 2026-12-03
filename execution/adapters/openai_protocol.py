@@ -3,7 +3,7 @@
 """The shared adapter for every provider that serves the OpenAI Chat Completions API.
 
 Created: 2026-09-25
-Last updated: 2026-12-01
+Last updated: 2026-12-03
 
 This file contains :class:`OpenAICompatibleAdapter`, which implements the
 interface in :mod:`execution.adapters.base` against the Chat Completions API
@@ -271,15 +271,17 @@ class OpenAICompatibleAdapter(ConfiguredAdapter):
     def build_client(self) -> Any:
         """Return this engine's SDK client, sending through the adapter's recorder.
 
-        **Only the transport is ours**: ``DefaultHttpxClient`` keeps the SDK's
-        own timeout and connection limits (``tier2_execution.md`` section
-        7.15.1).
+        **The transport and the timeout are ours**: ``DefaultHttpxClient``
+        keeps the SDK's connection limits, and the roster's timeout replaces
+        the SDK's ten minutes (``tier2_execution.md`` sections 7.15.1 and
+        7.15.7).
 
         Returns:
             Any: An ``openai.OpenAI`` client.
         """
         return openai.OpenAI(
             **self.client_options(),
+            timeout=self.timeout_ms / 1000.0,
             http_client=openai.DefaultHttpxClient(transport=self.wire.transport()),
         )
 

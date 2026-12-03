@@ -3,7 +3,7 @@
 """Provider replies at the HTTP level, for driving the real SDKs through a mock transport.
 
 Created: 2026-11-20
-Last updated: 2026-11-21
+Last updated: 2026-12-03
 
 This file contains ``WIRE_ENGINES``, which maps each registered engine to the
 environment variable its SDK reads, a minimal request its adapter dispatches,
@@ -12,9 +12,10 @@ reply carries; ``reply_handler``, which builds a ``MockTransport`` handler
 answering every request with one engine's reply after any scripted failures;
 ``provider_error``, an error response carrying a provider's message and trace
 headers;
-``PLANTED_KEY``, the credential every case plants; and ``serve_mock``,
+``PLANTED_KEY``, the credential every case plants; ``serve_mock``,
 ``mock_recorder``, ``send_through`` and ``dispatch_minimal``, which send
-through a recorder or a real adapter with the mock in place of the network.
+through a recorder or a real adapter with the mock in place of the network;
+and ``sent_timeouts``, the timeout a sent request carried to the transport.
 
 The wire capture cases feed these to the real SDKs in place of a provider, so
 the headers a case asserts are the ones each SDK builds, and nothing leaves the
@@ -264,16 +265,37 @@ def send_through(recorder: wire.WireRecorder, **request: Any) -> None:
         client.request(request.pop("method", "POST"), request.pop("url", ECHO_URL), **request)
 
 
-def dispatch_minimal(engine: str) -> Any:
+def sent_timeouts(request: httpx.Request) -> set[Optional[float]]:
+    """Return the distinct timeouts, in seconds, a request reached the transport with.
+
+    httpx carries a client's timeout on each request as its ``timeout``
+    extension, one value for each of connect, read, write and pool, and the
+    transport enforces those values.
+
+    Args:
+        request (httpx.Request): What the SDK sent.
+
+    Returns:
+        set: The four values, deduplicated; ``None`` among them is a phase
+        with no limit.
+    """
+    return set(dict(request.extensions.get("timeout") or {}).values())
+
+
+def dispatch_minimal(engine: str, timeout_ms: Optional[int] = None) -> Any:
     """Dispatch one engine's minimal request through its real adapter and SDK.
 
     Args:
         engine (str): The registered engine.
+        timeout_ms (Optional[int]): The timeout the adapter is built with, or
+            none, so the adapter's default applies.
 
     Returns:
         Any: The adapter, holding its recorded attempts.
     """
-    adapter = adapter_for(engine)()
+    adapter = adapter_for(engine)() if timeout_ms is None else adapter_for(engine)(
+        timeout_ms=timeout_ms
+    )
     adapter.dispatch(dict(WIRE_ENGINES[engine].request))
     adapter.release()
     return adapter

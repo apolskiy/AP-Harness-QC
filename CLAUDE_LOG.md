@@ -17892,3 +17892,64 @@ on its own, then the judgements of the other three engines made again and a
 full replay per engine. The order first proposed put the live run ahead of
 calibration, and the owner corrected it: calibration needs no new recording,
 and a live run judged by an uncalibrated judge yields scores nobody can read.
+
+## 2026-12-03: every request is sent with the roster's timeout
+
+**What happened.** gemini regression run 46994658662, `live -> live` judged by
+claude, passed P0 (20 of 20) and P1 (6 of 6). Its P2-P4 band passed 29 of 70
+cases by 01:02:07 UTC, then wrote nothing until GitHub cancelled the job at
+06:25, its six-hour limit. No band report was written, so the report step
+logged `QC_HARNESS_PARSER_ERROR: no band report`. P0 and P1 spent $0.34 and
+$0.13; P2-P4's spend was lost with its report.
+
+**Why.** `config/engines.yaml` has given every engine `timeout_ms: 60000`
+since the roster was written. `cmn/config.py` read it and the run metadata
+recorded it; no adapter passed it to its SDK. Each adapter handed its SDK only
+the transport, on section 7.15.1's statement that the SDKs allow ten minutes.
+anthropic and openai do. **google-genai builds its client with
+`timeout=None`** and sets no request timeout unless `HttpOptions.timeout` is
+given, read from the installed library's `_api_client.py`, so a gemini reply
+that never came was waited on for ever. The case that hung could not be named:
+the band's order was shuffled and the hung case wrote no result. A claude
+judge call would have raised after ten minutes and its retries, so the
+candidate call is the likely one.
+
+**The cases asserted the value was recorded, never that it reached a
+request.** `450xxx` metadata cases checked `timeout_ms` in the emitted record;
+nothing checked a sent request. The owner: "anything we implement we need to
+unit test ... especially in harness. This was part of the rules from the
+start", and "positive and negative function flows, in tests and harness need
+to be unit tested."
+
+**The fix**, owner ruling "use 60 as configured": every adapter takes
+`timeout_ms` and hands it to its SDK, and `DEFAULT_TIMEOUT_MS` applies where
+none is given. Six cases, written first and failing first, drive the real SDKs
+through `httpx.MockTransport` and read the timeout httpx carries on each sent
+request:
+
+| Case | Before the fix |
+|---|---|
+| `460024` each adapter sends with the timeout it was given | Failed: adapters took no timeout |
+| `460025` an adapter given none never sends without one | Failed: claude sent `connect 5.0, read 600` |
+| `460026` the dispatch plan's timeout reaches the candidate | Failed: the plan had no field |
+| `460027` the roster's timeout reaches the judge | Failed: claude-shaped `600` reached grok's judge request |
+| `460028` the probe reads each engine with its roster timeout | Failed: as `460025` |
+| `460029` a reply that never arrives skips as a timeout, and the next case is measured | Failed: the plan had no field |
+
+**Digressions the user spotted, and the fix.** I told the owner the gemini
+`live -> live` regression run would re-record gemini's 288 candidate
+recordings. `evaluate-engine.yml` keeps no recording: it records to the
+runner and uploads only reports, so even a green run would have left the gemini
+gate red. Only `debug-cases-on-demand.yml` keeps what it records. The owner
+chose to record through it. I should have read how the workflow keeps its
+recordings before the run was dispatched.
+
+## 2026-12-03: Banned shell shapes, recounted
+
+**One refusal, the first since 2026-11-17.** While locating the case
+repository's inventory for this change I appended `python -c ""` to a grep
+command, and the hook refused the whole call; the same command without it
+then ran. `portfolio/banned_shell_attempts.py`, rerun on 2026-12-03 over
+every transcript, finds 3336 calls carrying a banned shape: 3297 ran and 39
+were refused, 17 of them Bash `python -c`. Nothing has run after its ban
+since 2026-11-19.

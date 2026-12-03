@@ -3,7 +3,7 @@
 """Configuration loading, the engine roster, capability gaps, quarantine and judge.
 
 Created: 2026-09-26
-Last updated: 2026-11-15
+Last updated: 2026-12-03
 
 This file contains ``load_yaml_config``, which reads one configuration file and
 refuses anything credential-shaped; the loaders ``load_engines``,
@@ -60,6 +60,11 @@ _ENCODING: Final[str] = "utf-8"
 # configuration is committed, and a committed credential is disclosed.
 _REDACTED: Final[str] = "[REDACTED]"
 
+# EVERY REQUEST'S TIMEOUT WHERE THE ROSTER STATES NONE, in milliseconds. An
+# adapter built without a roster entry takes it too, so no request is ever
+# sent without a timeout (`tier2_execution.md` section 7.15.7).
+DEFAULT_TIMEOUT_MS: Final[int] = 60000
+
 
 @dataclass(frozen=True)
 class EngineConfig:
@@ -72,14 +77,16 @@ class EngineConfig:
         spacing_sec (float): Minimum interval between live requests. Free-tier
             ceilings differ, so this is per engine.
         observations (int): How many repeat observations per case (A4).
-        timeout_ms (int): Changing it changes results, so it is recorded.
+        timeout_ms (int): Every request to this engine, as candidate, judge or
+            probe, is sent with it. Changing it changes results, so it is
+            recorded.
     """
 
     engine: str
     model: str
     spacing_sec: float = 0.0
     observations: int = 3
-    timeout_ms: int = 60000
+    timeout_ms: int = DEFAULT_TIMEOUT_MS
 
 
 @dataclass(frozen=True)
@@ -273,7 +280,7 @@ def load_engines(path: Path) -> dict[str, EngineConfig]:
             model=str(entry["model"]),
             spacing_sec=float(entry.get("spacing_sec", 0.0)),
             observations=int(entry.get("observations", 3)),
-            timeout_ms=int(entry.get("timeout_ms", 60000)),
+            timeout_ms=int(entry.get("timeout_ms", DEFAULT_TIMEOUT_MS)),
         )
     return engines
 

@@ -1781,15 +1781,17 @@ what went over the wire, rather than what an adapter believes it asked for.
 **A transport, not event hooks and not a client of our own.** An event hook
 sees no request that raised before a response, which is the attempt most
 worth having. A client of our own would replace each SDK's defaults: a bare
-`httpx.Client` times out after five seconds, where the SDKs allow ten minutes,
-so a long judgement would fail on a timeout we introduced. Handing over only
-the transport keeps every default the SDK sets:
+`httpx.Client` times out after five seconds, so a long judgement would fail on
+a timeout we introduced. Handing over the transport keeps every other default
+the SDK sets. **The timeout is the exception**, set from the roster on every
+SDK, because the SDKs did not agree on one: anthropic and openai allow ten
+minutes, and google-genai sets none at all (section 7.15.7):
 
-| SDK | Takes the transport through |
+| SDK | Takes the transport and the timeout through |
 |---|---|
-| openai, for grok and openai | `openai.OpenAI(http_client=openai.DefaultHttpxClient(transport=...))` |
-| anthropic, for claude | `anthropic.Anthropic(http_client=anthropic.DefaultHttpxClient(transport=...))` |
-| google-genai, for gemini | `genai.Client(http_options=HttpOptions(client_args={"transport": ...}))`, which keeps the library's version headers |
+| openai, for grok and openai | `openai.OpenAI(timeout=..., http_client=openai.DefaultHttpxClient(transport=...))` |
+| anthropic, for claude | `anthropic.Anthropic(timeout=..., http_client=anthropic.DefaultHttpxClient(transport=...))` |
+| google-genai, for gemini | `genai.Client(http_options=HttpOptions(timeout=..., client_args={"transport": ...}))`, which keeps the library's version headers |
 
 **A redirect the SDK follows is a further attempt**, being a further request
 through the same transport, which is what section 8.5.5 needs to see.
@@ -1975,6 +1977,49 @@ starts, and the record carries what each possibility is read from:
 | The harness | The request as composed, its body hash, the request headers |
 | The model, or the provider's service or account | The provider's message and request identifier |
 | A proxy or an edge | Whether the response carries the provider's headers at all, and the edge identifier such as `cf-ray` |
+
+#### 7.15.7 Every request is sent with the roster's timeout
+
+Added 2026-12-03 at the project owner's instruction, "use 60 as configured",
+after gemini regression run 46994658662.
+
+**What was wrong.** The P2-P4 band of that run passed 29 of its 70 cases by
+01:02 UTC, then wrote nothing for 5 hours 23 minutes, until GitHub cancelled
+the job at its six-hour limit. The band left no report, so its spend and every
+outcome were lost, and the run is repeated whole.
+
+**Why it happened.** `config/engines.yaml` gives every engine
+`timeout_ms: 60000`. `cmn/config.py` read it and the run metadata recorded it,
+and no adapter passed it to its SDK. Each SDK therefore applied its own:
+
+| SDK | Its own timeout |
+|---|---|
+| anthropic, openai | Ten minutes, retried twice |
+| google-genai | **None**: the library builds its client with `timeout=None`, so one reply that never comes is waited on for ever |
+
+**The unit cases asserted that the value was recorded, never that it reached
+a request**, which is how a configured value went unapplied.
+
+**So every request carries the roster's timeout.** Each adapter takes
+`timeout_ms` when it is built and hands it to its SDK, which sets it on every
+request it sends, in each of the connect, read, write and pool phases:
+
+| Request | Takes its timeout from |
+|---|---|
+| The candidate's | `DispatchPlan.timeout_ms`, which the consumer sets from the engine's roster entry |
+| The judge's | `JudgementPlan.timeout_ms`, which `judge_channel_from_roster` sets from the judge engine's roster entry |
+| The version probe's | Each rostered engine's own entry |
+| An adapter built with none | `DEFAULT_TIMEOUT_MS`, the roster's default of 60000. **No request is ever sent without a timeout** |
+
+**A timeout is a failed attempt like any other.** The SDK raises it, the
+adapter maps it to `QC_HARNESS_CANDIDATE_TIMEOUT`, section 8 retries it within
+its bound, and the case then skips. The band goes on, and it ends with its
+report written.
+
+**60 seconds, as configured.** The cases ask bounded questions, and a reply
+that takes longer than a minute is not one the run should wait for.
+
+Cases `460024` to `460029`. Requirement: `MQC_REQ_HAR_EXE_0161`.
 
 ## 8. Rate Limiting
 
@@ -3194,6 +3239,12 @@ the twenty-first check and any fifth engine are in the partition
 | `460021` | P | `the_error_body_is_kept_in_every_run_context` (7.15.6) |
 | `460022` | P | `a_candidate_skip_carries_status_request_id_and_message` (7.15.6) |
 | `460023` | P | `a_judge_failure_carries_status_request_id_and_message` (7.15.6) |
+| `460024` | P | `each_adapter_sends_with_the_timeout_it_was_given` (7.15.7) |
+| `460025` | N | `an_adapter_given_no_timeout_never_sends_without_one` (7.15.7) |
+| `460026` | P | `the_dispatch_plan_timeout_reaches_the_candidate_request` (7.15.7) |
+| `460027` | P | `the_roster_timeout_reaches_the_judge_request` (7.15.7) |
+| `460028` | P | `the_probe_reads_each_engine_with_its_roster_timeout` (7.15.7) |
+| `460029` | N | `a_reply_that_never_arrives_skips_its_case_as_a_timeout` (7.15.7) |
 
 #### 10.1.0 The twenty-first conformance check, and why it is not in `1138xx`
 
@@ -3293,7 +3344,7 @@ nothing. Each case leaves exactly one mechanism able to catch it.
 
 Its failure means the canonical shape does not hold across adapters, so every downstream evaluator result would be comparing responses that were never made comparable. Dependents do not execute.
 
-**Inventory: 281 cases, 131 negative, 133 positive, 17 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
+**Inventory: 287 cases, 133 negative, 137 positive, 17 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
 
 ## 11. Traceability
 

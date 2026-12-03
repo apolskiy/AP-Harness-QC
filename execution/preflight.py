@@ -3,7 +3,7 @@
 """Checks which model version each engine is serving, before a run and on a schedule.
 
 Created: 2026-09-26
-Last updated: 2026-11-11
+Last updated: 2026-12-03
 
 This file contains ``require_resolved_version``, which returns the version a
 provider reported or aborts when there is none; ``probe_engine`` and
@@ -351,7 +351,7 @@ def probe_roster(roster: dict[str, EngineConfig]) -> dict[str, dict[str, Any]]:
     """
     served: dict[str, dict[str, Any]] = {}
     for engine in sorted(roster):
-        adapter = adapter_for(engine)(roster[engine].model)
+        adapter = adapter_for(engine)(roster[engine].model, timeout_ms=roster[engine].timeout_ms)
         try:
             served[engine] = adapter.served_metadata()
         except Exception as error:  # pylint: disable=broad-except

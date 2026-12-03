@@ -3,7 +3,7 @@
 """The adapter that sends cases to Anthropic's Claude models and reads their replies.
 
 Created: 2026-09-24
-Last updated: 2026-11-20
+Last updated: 2026-12-03
 
 This file contains :class:`ClaudeAdapter`, which implements the interface in
 :mod:`execution.adapters.base` against the Anthropic Messages API. It composes
@@ -258,15 +258,17 @@ class ClaudeAdapter(ConfiguredAdapter):
     def build_client(self) -> Any:
         """Return the Anthropic client, sending through the adapter's recorder.
 
-        **Only the transport is ours**: ``DefaultHttpxClient`` keeps the SDK's
-        own timeout and connection limits (``tier2_execution.md`` section
-        7.15.1).
+        **The transport and the timeout are ours**: ``DefaultHttpxClient``
+        keeps the SDK's connection limits, and the roster's timeout replaces
+        the SDK's ten minutes (``tier2_execution.md`` sections 7.15.1 and
+        7.15.7).
 
         Returns:
             Any: An ``anthropic.Anthropic`` client.
         """
         return anthropic.Anthropic(
-            http_client=anthropic.DefaultHttpxClient(transport=self.wire.transport())
+            timeout=self.timeout_ms / 1000.0,
+            http_client=anthropic.DefaultHttpxClient(transport=self.wire.transport()),
         )
 
     def served_metadata(self) -> dict[str, Any]:

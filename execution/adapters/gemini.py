@@ -3,7 +3,7 @@
 """The adapter that sends cases to Google's Gemini models and reads their replies.
 
 Created: 2026-09-26
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 This file contains :class:`GeminiAdapter`, which implements the interface in
 :mod:`execution.adapters.base` against the Google Gen AI API. It composes and
@@ -235,15 +235,20 @@ class GeminiAdapter(ConfiguredAdapter):
     def build_client(self) -> Any:
         """Return the Gen AI client, sending through the adapter's recorder.
 
-        **Only the transport is ours**, passed as a client argument, so the
-        library builds its own client around it and keeps its version headers
-        (``tier2_execution.md`` section 7.15.1).
+        **The transport and the timeout are ours**. The transport is passed as
+        a client argument, so the library builds its own client around it and
+        keeps its version headers. **The timeout is passed because the library
+        sets none**, so without it a reply that never comes is waited on for
+        ever (``tier2_execution.md`` sections 7.15.1 and 7.15.7).
 
         Returns:
             Any: A ``genai.Client``.
         """
         return genai.Client(
-            http_options=genai_types.HttpOptions(client_args={"transport": self.wire.transport()})
+            http_options=genai_types.HttpOptions(
+                timeout=self.timeout_ms,
+                client_args={"transport": self.wire.transport()},
+            )
         )
 
     def served_metadata(self) -> dict[str, Any]:

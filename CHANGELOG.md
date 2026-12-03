@@ -29,6 +29,30 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### Every request is sent with the roster's timeout, 2026-12-03
+
+**Why.** The P2-P4 band of gemini regression run 46994658662 waited on one
+request for 5 hours 23 minutes, until GitHub cancelled the job at its
+six-hour limit, and the band's report and spend were lost with it.
+`config/engines.yaml` gives every engine `timeout_ms: 60000`, which the run
+recorded and no adapter applied. google-genai sets no timeout of its own, so
+the gemini request had none; anthropic and openai fell back to ten minutes.
+
+**What changed.**
+- Each adapter takes `timeout_ms` when it is built and hands it to its SDK:
+  `timeout=` for anthropic and openai, `HttpOptions(timeout=)` for
+  google-genai. An adapter given none takes `DEFAULT_TIMEOUT_MS`, 60000, so
+  no request is sent without a timeout.
+- `DispatchPlan.timeout_ms` carries the candidate's and
+  `JudgementPlan.timeout_ms` the judge's, which `judge_channel_from_roster`
+  sets from the judge engine's roster entry; the version probe uses each
+  rostered engine's own.
+- A timeout maps to `QC_HARNESS_CANDIDATE_TIMEOUT` as before, is retried
+  within section 8's bound, and skips its case; the band goes on.
+- `tier2_execution.md` section 7.15.7, cases `460024` to `460029`, and
+  requirement `MQC_REQ_HAR_EXE_0161`. Section 7.15.1 no longer says every SDK
+  allows ten minutes.
+
 ### gemini and the judge move to gemini-4-carbon, 2026-12-02
 
 **Why.** Google deprecates `gemini-4-argon` on 2026-12-15 and from then

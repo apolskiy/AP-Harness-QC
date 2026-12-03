@@ -3,7 +3,7 @@
 """The interface every model provider adapter implements, and the code they share.
 
 Created: 2026-09-26
-Last updated: 2026-12-01
+Last updated: 2026-12-03
 
 This file contains :class:`ProviderAdapter`, the abstract interface an adapter
 fills in, composing a request from a case, dispatching it once, normalizing
@@ -42,6 +42,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Callable, Final, Optional
 
+from cmn.config import DEFAULT_TIMEOUT_MS
 from cmn.observations import detected_run_context
 from cmn.tokens import TokenUsage
 from cmn.registries import is_adapter_error_code, taxonomy_for_status
@@ -426,8 +427,10 @@ class ConfiguredAdapter(ProviderAdapter):
         """
         return ""
 
-    def __init__(self, model: Optional[str] = None) -> None:
-        """Record which model this adapter requests.
+    def __init__(
+        self, model: Optional[str] = None, timeout_ms: int = DEFAULT_TIMEOUT_MS
+    ) -> None:
+        """Record which model this adapter requests, and the timeout it sends with.
 
         The provider client is constructed lazily on first dispatch, so
         building an adapter needs no credential and every offline operation
@@ -436,11 +439,15 @@ class ConfiguredAdapter(ProviderAdapter):
         Args:
             model (Optional[str]): The model to request, or ``None`` for the
                 adapter's declared default.
+            timeout_ms (int): Every request's timeout, from the engine's roster
+                entry. **Never absent**: the roster's default applies where no
+                entry is given (design section 7.15.7).
 
         Returns:
             None
         """
         self._model = model or self.DEFAULT_MODEL
+        self._timeout_ms = int(timeout_ms)
         self._client: Any = None
         # ONE RECORDER ACROSS EVERY CLIENT THIS ADAPTER BUILDS, since a client
         # is released after each case and rebuilt for a retry (design section
@@ -720,6 +727,18 @@ class ConfiguredAdapter(ProviderAdapter):
             paths. One value, because those three must agree.
         """
         return self.ENGINE_NAME
+
+    @property
+    def timeout_ms(self) -> int:
+        """Return the timeout every request this adapter's SDK sends carries.
+
+        Each ``build_client`` hands it to its SDK, which sets it on every
+        request it sends (design section 7.15.7).
+
+        Returns:
+            int: Milliseconds.
+        """
+        return self._timeout_ms
 
     @property
     def requested_model(self) -> str:

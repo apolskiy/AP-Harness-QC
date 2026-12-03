@@ -3,7 +3,7 @@
 """Sends one case to one engine, live or from a recorded fixture, and returns what came back.
 
 Created: 2026-09-26
-Last updated: 2026-11-26
+Last updated: 2026-12-03
 
 This file contains ``dispatch_case``, which composes the request for a case,
 replays the recorded observation or issues the request live, and returns a
@@ -42,6 +42,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Final, Optional
 
+from cmn.config import DEFAULT_TIMEOUT_MS
 from cmn.missing_artifact import ARTIFACT_MISSING, MissingArtifact
 from execution.adapters.base import ProviderAdapter
 from execution.adapters.registry import adapter_for
@@ -224,6 +225,9 @@ class DispatchPlan:
             false**, because `--mode live` means call the provider and a run
             asking what a model says now should not answer from a file
             (design section 7.10).
+        timeout_ms (int): Every live request's timeout, from the engine's
+            roster entry, the roster's default where none is given (design
+            section 7.15.7).
     """
 
     mode: str
@@ -232,6 +236,7 @@ class DispatchPlan:
     record: bool = False
     keep_connection: bool = False
     fill_gaps: bool = False
+    timeout_ms: int = DEFAULT_TIMEOUT_MS
 
     def __post_init__(self) -> None:
         """Refuse a mode the dispatcher does not recognise.
@@ -555,7 +560,7 @@ def dispatch_case(
             failure_detail=session.job_end.detail or session.job_end.code,
         )
 
-    adapter = adapter_for(engine)(plan.model)
+    adapter = adapter_for(engine)(plan.model, timeout_ms=plan.timeout_ms)
     context = _CaseContext(
         adapter=adapter,
         case=case,
