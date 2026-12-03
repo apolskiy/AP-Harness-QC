@@ -29,6 +29,21 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### Each engine's timeouts come from its measured durations, 2026-12-03
+
+**Why.** 60 s for every engine would have cut off 7 of gemini-4-carbon's 165
+replies and 17 of grok's 1,194 in the recorded runs, and a request cut off is
+still billed and its answer lost.
+
+**What changed.**
+- `tools/timeout_values.py` reads the case repository's `records/timings/`
+  and gives each engine's `timeout_ms` and `judge_timeout_ms`: twice the
+  slowest successful reply, rounded up to a whole minute, at least 120 s.
+- `config/engines.yaml`: claude 120 s and 120 s, gemini 480 s and 300 s,
+  grok 240 s and 120 s, openai 120 s and 120 s.
+- `docs/design/tier2_execution.md` section 7.15.10, requirement
+  `MQC_REQ_HAR_EXE_0164`, cases `460040` to `460044`.
+
 ### The judge's timeout is separate from the candidate's, 2026-12-03
 
 **Why.** One engine is the candidate in one run and the judge in another,

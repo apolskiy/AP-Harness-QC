@@ -2016,8 +2016,10 @@ adapter maps it to `QC_HARNESS_CANDIDATE_TIMEOUT`, section 8 retries it within
 its bound, and the case then skips. The band goes on, and it ends with its
 report written.
 
-**60 seconds, as configured.** The cases ask bounded questions, and a reply
-that takes longer than a minute is not one the run should wait for.
+**60 seconds, as configured**, was the value on 2026-12-03, and the measured
+durations replaced it the same day: 7 of gemini-4-carbon's 165 replies and 17
+of grok's 1,194 took longer. Each engine's values now come from its data
+(section 7.15.10).
 
 Cases `460024` to `460029`. Requirement: `MQC_REQ_HAR_EXE_0161`.
 
@@ -2082,6 +2084,40 @@ judgement 10.6 s, and gemini-4-argon's slowest judgement took 146.4 s against
 judgement is never sent with the candidate's limit by omission.
 
 Cases `460027`, `460038` and `460039`. Requirement: `MQC_REQ_HAR_EXE_0163`.
+
+#### 7.15.10 Each engine's timeouts come from its measured durations
+
+**What must hold.** Every engine's `timeout_ms` and `judge_timeout_ms` are
+the values `tools/timeout_values.py` gives over the case repository's
+`records/timings/` (section 7.15.8), by one rule, owner ruling 2026-12-03:
+
+**Twice the slowest successful reply, rounded up to a whole minute, never
+under 120 seconds.** A timeout exists to stop a request that will never
+answer, so it sits above the slowest reply seen. A median or a mean is
+exceeded by half the requests or more, and a request cut off is still billed.
+
+| Source, in order | Used when |
+|---|---|
+| The roster's model in that role | It has a successful attempt in that role |
+| The engine's slowest in that role over any model | The roster's model has none yet, as a newly moved model has not |
+| `DEFAULT_TIMEOUT_MS` or `DEFAULT_JUDGE_TIMEOUT_MS` | The engine has never been measured in that role |
+
+**Only a successful attempt is a duration.** A 429 answers at once and a
+timeout ends at the limit, so neither says how long a reply takes.
+
+**Set 2026-12-03 from 35 runs:**
+
+| Engine | `timeout_ms` | From | `judge_timeout_ms` | From |
+|---|---|---|---|---|
+| claude | 120000 | slowest 33.0 s, under the floor | 120000 | slowest 10.6 s |
+| gemini | 480000 | gemini-4-carbon slowest 220.4 s | 300000 | carbon has not judged; gemini-4-argon slowest 146.4 s |
+| grok | 240000 | slowest 105.5 s | 120000 | never judged |
+| openai | 120000 | slowest 23.0 s | 120000 | never judged |
+
+**The tool prints and the roster is edited by hand**, with the figures in its
+comment, so a change to a timeout is a reviewed change to a tracked file.
+
+Cases `460040` to `460044`. Requirement: `MQC_REQ_HAR_EXE_0164`.
 
 ## 8. Rate Limiting
 
@@ -3317,6 +3353,11 @@ the twenty-first check and any fifth engine are in the partition
 | `460037` | P | `every_registered_engine_is_named_by_its_host` (7.15.8) |
 | `460038` | N | `a_roster_with_no_judge_timeout_judges_with_the_judge_default` (7.15.9) |
 | `460039` | N | `a_judge_plan_given_no_timeout_judges_with_the_judge_default` (7.15.9) |
+| `460040` | B | `the_rule_doubles_the_slowest_to_a_minute_and_never_under_120` (7.15.10) |
+| `460041` | N | `only_a_successful_attempt_is_a_duration` (7.15.10) |
+| `460042` | P | `a_value_comes_from_the_model_then_engine_then_default` (7.15.10) |
+| `460043` | N | `the_tool_refuses_a_directory_with_no_timings` (7.15.10) |
+| `460044` | P | `the_tool_prints_each_engine_with_its_two_values` (7.15.10) |
 
 #### 10.1.0 The twenty-first conformance check, and why it is not in `1138xx`
 
@@ -3416,7 +3457,7 @@ nothing. Each case leaves exactly one mechanism able to catch it.
 
 Its failure means the canonical shape does not hold across adapters, so every downstream evaluator result would be comparing responses that were never made comparable. Dependents do not execute.
 
-**Inventory: 297 cases, 138 negative, 142 positive, 17 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
+**Inventory: 302 cases, 140 negative, 144 positive, 18 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
 
 ## 11. Traceability
 

@@ -10,6 +10,14 @@
 # the observation count: three observations per case triples request volume
 # against the same ceiling, so the two are configured together rather than
 # independently.
+#
+# TIMEOUTS COME FROM MEASURED DURATIONS, owner ruling 2026-12-03:
+# `tools/timeout_values.py` over the case repository's `records/timings/`,
+# twice the slowest successful reply rounded up to a whole minute and never
+# under 120 seconds. `timeout_ms` is the engine as candidate and probe,
+# `judge_timeout_ms` the engine as judge (`tier2_execution.md` sections 7.15.9
+# and 7.15.10). Set 2026-12-03 from 35 runs; rerun the tool and reset them
+# when the tracked durations move.
 engines:
   gemini:
     # RETIRED 2026-09-25. gemini-2.5-flash is still listed by the API and
@@ -43,19 +51,26 @@ engines:
     # and masks it.
     spacing_sec: 4.0
     observations: 3
-    timeout_ms: 60000
+    # carbon's slowest candidate reply 220.4 s. carbon has not judged yet, so
+    # the judge value is argon's slowest judgement, 146.4 s.
+    timeout_ms: 480000
+    judge_timeout_ms: 300000
   openai:
     # MOVED 2026-11-05 from gpt-4.1, an April 2025 snapshot, to GPT-6 Astra,
     # the provider's top tier (A3, revision of 2026-11-05).
     model: gpt-6-astra
     spacing_sec: 1.0
     observations: 3
-    timeout_ms: 60000
+    # Slowest candidate reply 23.0 s; never judged, so the judge default.
+    timeout_ms: 120000
+    judge_timeout_ms: 120000
   claude:
     model: claude-opus-5-5
     spacing_sec: 1.0
     observations: 3
-    timeout_ms: 60000
+    # Slowest candidate reply 33.0 s, slowest judgement 10.6 s.
+    timeout_ms: 120000
+    judge_timeout_ms: 120000
   grok:
     # ROSTERED 2026-10-04 for its recording run. `grok-4` was the adapter
     # default and the provider does not serve it: a models call with the funded
@@ -67,7 +82,9 @@ engines:
     # actually a plan quota.
     spacing_sec: 1.0
     observations: 3
-    timeout_ms: 60000
+    # Slowest candidate reply 105.5 s; never judged, so the judge default.
+    timeout_ms: 240000
+    judge_timeout_ms: 120000
 
 # WHICH ENGINE GRADES. A3 decided this on 2026-09-19 and no file named it until
 # 2026-09-23, so the decision lived in prose while JudgeBinding defaulted to

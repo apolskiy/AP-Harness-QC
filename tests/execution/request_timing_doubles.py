@@ -8,17 +8,20 @@ Last updated: 2026-12-03
 This file contains ``RUN``, the run the cases' records belong to;
 ``GEMINI_URL`` and ``CLAUDE_URL``, where each engine's attempts were sent;
 ``attempt``, one wire attempt as a report records it; ``exchange_report``, a
-report in which gemini answers twice and claude judges each answer; and
-``roster_model``, a roster's answer for an engine and role.
+report in which gemini answers twice and claude judges each answer;
+``timing``, one record as a timings file holds it; and ``roster_model``, a
+roster's answer for an engine and role.
 
 Used by ``tests/execution/mqc_uni_request_timings.py``.
 """
 
-from typing import Any, Final
+from typing import Any, Final, Optional
 
-from execution.request_timings import CANDIDATE, JUDGE, RunContext
+from execution.request_timings import CANDIDATE, JUDGE, RequestTiming, RunContext
 
-__all__ = ("CLAUDE_URL", "GEMINI_URL", "RUN", "attempt", "exchange_report", "roster_model")
+__all__ = (
+    "CLAUDE_URL", "GEMINI_URL", "RUN", "attempt", "exchange_report", "roster_model", "timing",
+)
 
 RUN: Final[RunContext] = RunContext("101", "evaluate-gemini-scheduled.yml", "c0de", "ca5e")
 GEMINI_URL: Final[str] = (
@@ -75,6 +78,28 @@ def exchange_report() -> dict[str, Any]:
             },
         ],
     }
+
+
+def timing(engine: str, model: str, role: str, elapsed_ms: int,
+           status: Optional[int] = 200) -> RequestTiming:
+    """Return one record, as a timings file holds it.
+
+    Args:
+        engine (str): The engine.
+        model (str): The model requested.
+        role (str): ``candidate`` or ``judge``.
+        elapsed_ms (int): How long it took.
+        status (Optional[int]): The HTTP status, None where none arrived.
+
+    Returns:
+        RequestTiming: The record, in run ``101``.
+    """
+    return RequestTiming(
+        run_id=RUN.run_id, workflow=RUN.workflow, code_ref=RUN.code_ref, case_ref=RUN.case_ref,
+        case_id="MQC_EVL_EVAL_134500_case", observation_index=0, role=role, engine=engine,
+        model=model, attempt_index=0, status=status, error="", elapsed_ms=elapsed_ms,
+        responded_at=f"{elapsed_ms}",
+    )
 
 
 def roster_model(engine: str, role: str) -> str:

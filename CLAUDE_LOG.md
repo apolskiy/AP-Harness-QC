@@ -18002,3 +18002,24 @@ fix I put a stray `sed -i` into a Bash command, and the hook refused the whole
 call; the same command without it then ran. `portfolio/banned_shell_attempts.py`,
 rerun, counts 3337 calls carrying a banned shape: 3297 ran and 40 were refused.
 Nothing has run after its ban since 2026-11-19.
+
+## 2026-12-03: each engine's timeouts come from its measured durations
+
+**The owner's ruling**: "values need to be extracted from data", by the rule
+proposed from the recorded runs, "timeout rule works": twice the slowest
+successful reply, rounded up to a whole minute, never under 120 seconds.
+
+**`tools/timeout_values.py`** applies it over `records/timings/`. Where the
+roster's model has not been measured in a role it takes the engine's slowest
+in that role over any model, which is gemini as judge: carbon has not judged
+yet, so argon's 146.4 s gives 300 s. Only a 200 is a duration.
+
+**The values**, from 35 runs: claude 120 s and 120 s, gemini 480 s and 300 s,
+grok 240 s and 120 s, openai 120 s and 120 s.
+
+**A second refusal the same day.** Reading a recording's keys before the
+local gemini recording, I put a stray `python -c ""` into a Bash command and
+the hook refused it; the command without it then ran. The recount is 3338
+calls carrying a banned shape: 3297 ran and 41 were refused. Two refusals in
+one session, each a shape appended to a command that needed none, which is
+the filler the no-filler rule exists to stop.

@@ -12,12 +12,16 @@ which is not an attempt adds none, that a file written reads back the same
 records once each, and that a line which is not a record is refused; and
 ``TestMQCExtractTool``, which checks that the command line writes a run's
 records from its reports, never rewrites a run already recorded, and refuses
-a reports directory that is not there.
+a reports directory that is not there; and ``TestMQCTimeoutValues``, which
+checks the rule that turns the slowest reply into a timeout, that only a
+successful attempt counts as a duration, that each engine's values come from
+its roster model, then from the engine's other models, then from the default,
+and that the command line prints them or refuses a directory with no timings.
 
 A failure here is **not a model finding**, so the module carries no priority
 marker, per ``framework-rules.md`` section 3.3.
 
-Specified by ``docs/design/tier2_execution.md`` section 7.15.8.
+Specified by ``docs/design/tier2_execution.md`` sections 7.15.8 and 7.15.10.
 """
 
 # ------------------------------------------------------------- cases in here
@@ -33,23 +37,42 @@ Specified by ``docs/design/tier2_execution.md`` section 7.15.8.
 # TestMQCExtractTool
 #   460035  the_tool_writes_a_run_from_its_reports
 #   460036  the_tool_never_rewrites_a_run_and_refuses_no_reports
+# TestMQCTimeoutValues
+#   460040  the_rule_doubles_the_slowest_to_a_minute_and_never_under_120
+#   460041  only_a_successful_attempt_is_a_duration
+#   460042  a_value_comes_from_the_model_then_engine_then_default
+#   460043  the_tool_refuses_a_directory_with_no_timings
+#   460044  the_tool_prints_each_engine_with_its_two_values
 # ------------------------------------------------------------ end of cases
 
 import json
+import logging
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
 
+from cmn.config import DEFAULT_JUDGE_TIMEOUT_MS, DEFAULT_TIMEOUT_MS
 from execution.adapters.registry import registered_adapters, registered_engines
 from execution.request_timings import (
     CANDIDATE, ENGINE_HOSTS, JUDGE, RequestTiming, read_timings, timings_from_report,
     write_timings,
 )
 from tests.execution.request_timing_doubles import (
-    CLAUDE_URL, GEMINI_URL, RUN, attempt, exchange_report, roster_model,
+    CLAUDE_URL, GEMINI_URL, RUN, attempt, exchange_report, roster_model, timing,
 )
 from tools.extract_request_timings import main as extract_main
+from tools.timeout_values import (
+    main as values_main, proposed_timeouts, stats_by_role, timeout_from_slowest,
+)
+
+# A ROSTER WHOSE JUDGE IS GEMINI ON A MODEL WITH NO JUDGEMENTS YET, which is
+# where the fallback to the engine's other models is reached.
+_ROSTER = (
+    "engines:\n  gemini:\n    model: gemini-new\n  grok:\n    model: grok-wire\n"
+    "  openai:\n    model: openai-wire\n"
+    "judge:\n  engine: gemini\n  model: gemini-new\n"
+)
 
 pytestmark = pytest.mark.unit
 
@@ -222,3 +245,107 @@ class TestMQCExtractTool:
         missing = ["--reports", str(tmp_path / "absent"), "--run-id", "102", "--workflow", "w"]
         assert extract_main(missing + ["--out", str(tmp_path / "102.jsonl")]) == 2
         assert not (tmp_path / "102.jsonl").exists()
+
+
+class TestMQCTimeoutValues:
+    """Each engine's timeouts come from its slowest replies, by one rule."""
+
+    def MQC_EXE_UNI_460040_the_rule_doubles_the_slowest_to_a_minute_and_never_under_120(
+        self,
+    ) -> None:
+        """Twice the slowest, rounded up to a whole minute, at least 120 seconds.
+
+        Returns:
+            None
+        """
+        assert timeout_from_slowest(10_648) == 120_000
+        assert timeout_from_slowest(60_000) == 120_000
+        assert timeout_from_slowest(60_001) == 180_000
+        assert timeout_from_slowest(90_000) == 180_000
+        assert timeout_from_slowest(105_539) == 240_000
+        assert timeout_from_slowest(220_367) == 480_000
+
+    def MQC_EXE_UNI_460041_only_a_successful_attempt_is_a_duration(self) -> None:
+        """A 429, a 503 and an attempt with no status are left out of the durations.
+
+        Returns:
+            None
+        """
+        stats = stats_by_role([
+            timing("grok", "grok-wire", CANDIDATE, 3000),
+            timing("grok", "grok-wire", CANDIDATE, 95000),
+            timing("grok", "grok-wire", CANDIDATE, 400, status=429),
+            timing("grok", "grok-wire", CANDIDATE, 900_000, status=503),
+            timing("grok", "grok-wire", CANDIDATE, 120_000, status=None),
+        ])
+        entry = stats[("grok", "grok-wire", CANDIDATE)]
+        assert entry.elapsed_ms == (3000, 95000), entry
+        assert (entry.percentile(0.5), entry.percentile(0.99)) == (3000, 95000)
+
+    def MQC_EXE_UNI_460042_a_value_comes_from_the_model_then_engine_then_default(
+        self, tmp_path: Path
+    ) -> None:
+        """The roster's model answers first, the engine's other models next, the default last.
+
+        Args:
+            tmp_path (Path): Where the roster is written.
+
+        Returns:
+            None
+        """
+        roster = tmp_path / "engines.yaml"
+        roster.write_text(_ROSTER, encoding="utf-8")
+        stats = stats_by_role([
+            timing("gemini", "gemini-new", CANDIDATE, 220_367),
+            timing("gemini", "gemini-old", CANDIDATE, 56_700),
+            timing("gemini", "gemini-old", JUDGE, 146_447),
+            timing("grok", "grok-wire", CANDIDATE, 105_539),
+        ])
+        proposed = proposed_timeouts(stats, roster)
+        assert proposed["gemini"][0][0] == 480_000, proposed["gemini"]
+        assert proposed["gemini"][1][0] == 300_000, proposed["gemini"]
+        assert "no gemini-new attempts; gemini-old" in proposed["gemini"][1][1]
+        assert proposed["grok"][0][0] == 240_000, proposed["grok"]
+        assert proposed["grok"][1] == (DEFAULT_JUDGE_TIMEOUT_MS, "no attempts; the default")
+        assert proposed["openai"][0] == (DEFAULT_TIMEOUT_MS, "no attempts; the default")
+
+    def MQC_EXE_UNI_460043_the_tool_refuses_a_directory_with_no_timings(
+        self, tmp_path: Path
+    ) -> None:
+        """A missing directory and an empty one both exit 2.
+
+        Args:
+            tmp_path (Path): The directories.
+
+        Returns:
+            None
+        """
+        assert values_main(["--timings", str(tmp_path / "absent")]) == 2
+        (tmp_path / "empty").mkdir()
+        assert values_main(["--timings", str(tmp_path / "empty")]) == 2
+
+    def MQC_EXE_UNI_460044_the_tool_prints_each_engine_with_its_two_values(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """Every roster engine is printed with its candidate and judge timeouts.
+
+        Args:
+            tmp_path (Path): The timings and the roster.
+            caplog (pytest.LogCaptureFixture): pytest's log capture.
+
+        Returns:
+            None
+        """
+        roster = tmp_path / "engines.yaml"
+        roster.write_text(_ROSTER, encoding="utf-8")
+        timings = tmp_path / "timings"
+        write_timings(timings / "101.jsonl", [
+            timing("gemini", "gemini-new", CANDIDATE, 220_367),
+            timing("gemini", "gemini-new", JUDGE, 40_000),
+        ])
+        caplog.set_level(logging.INFO)
+        assert values_main(["--timings", str(timings), "--roster", str(roster)]) == 0
+        lines = [record.getMessage() for record in caplog.records]
+        assert any(line.startswith("| gemini | 480000 | gemini-new slowest 220367 ms | 120000 |")
+                   for line in lines), lines
+        assert any(line.startswith("| openai | 60000 |") for line in lines), lines
