@@ -2021,6 +2021,47 @@ that takes longer than a minute is not one the run should wait for.
 
 Cases `460024` to `460029`. Requirement: `MQC_REQ_HAR_EXE_0161`.
 
+#### 7.15.8 Each request's duration is kept in a file the case repository commits
+
+**What was missing.** Every live attempt records `elapsed_ms` (section 7.15.1),
+and the record lived only in a run's report artifacts, which GitHub deletes
+after 90 days, the most it keeps them for a public repository. A timeout
+chosen from those figures (section 7.15.7) could not be checked again once
+the runs behind it had expired.
+
+**So each run's attempts are written to one JSON-lines file**,
+`records/timings/<run id>.jsonl` in the case repository, by
+`tools/extract_request_timings.py` from the run's reports. One line per HTTP
+attempt:
+
+| Field | Holds |
+|---|---|
+| `run_id`, `workflow`, `code_ref`, `case_ref` | The run, its workflow, the harness commit and the case repository commit |
+| `case_id`, `observation_index` | What the attempt answered |
+| `role` | `candidate` or `judge` |
+| `engine` | Read from the URL's host, through `ENGINE_HOSTS`, because the judge's attempts carry no engine of their own |
+| `model` | The candidate's requested model from its response; the judge's from its URL where the provider puts it there, as gemini does, and otherwise from the roster |
+| `attempt_index`, `status`, `error` | Its place among the dispatch's attempts, the HTTP status, and the transport error's class where no status arrived |
+| `elapsed_ms`, `responded_at` | The duration and the provider's `date` header |
+
+**Git keeps the record, and any database is built from it.** A hosted
+database is paused or deleted when idle and needs a credential in CI; the
+files need neither, and loading them into SQLite or DuckDB takes seconds.
+
+**A run's file is written once.** The tool leaves a file that already exists
+unchanged, so a branch never has its record rewritten, and because each file
+is named by its run, two branches merged never hold different contents at the
+same path.
+
+**An attempt reported in two attachments is written once**, and a file that
+holds a line which is not a record is refused with `QC_HARNESS_PARSER_ERROR`
+naming the line.
+
+**Backfilled 2026-12-03** from the 35 live runs since wire capture began on
+2026-11-20 whose artifacts held attempts: 5,843 successful requests.
+
+Cases `460030` to `460037`. Requirement: `MQC_REQ_HAR_EXE_0162`.
+
 ## 8. Rate Limiting
 
 The objective is evaluation, never load-testing a provider. On a free tier, pacing decides whether a run completes at all (A7.3).
@@ -3245,6 +3286,14 @@ the twenty-first check and any fifth engine are in the partition
 | `460027` | P | `the_roster_timeout_reaches_the_judge_request` (7.15.7) |
 | `460028` | P | `the_probe_reads_each_engine_with_its_roster_timeout` (7.15.7) |
 | `460029` | N | `a_reply_that_never_arrives_skips_its_case_as_a_timeout` (7.15.7) |
+| `460030` | P | `a_report_yields_one_record_per_candidate_and_judge_attempt` (7.15.8) |
+| `460031` | P | `a_judge_model_comes_from_its_url_or_else_the_roster` (7.15.8) |
+| `460032` | N | `anything_that_is_not_an_attempt_adds_no_record` (7.15.8) |
+| `460033` | P | `a_written_file_reads_back_each_record_once` (7.15.8) |
+| `460034` | N | `a_line_that_is_not_a_record_is_refused` (7.15.8) |
+| `460035` | P | `the_tool_writes_a_run_from_its_reports` (7.15.8) |
+| `460036` | N | `the_tool_never_rewrites_a_run_and_refuses_no_reports` (7.15.8) |
+| `460037` | P | `every_registered_engine_is_named_by_its_host` (7.15.8) |
 
 #### 10.1.0 The twenty-first conformance check, and why it is not in `1138xx`
 
@@ -3344,7 +3393,7 @@ nothing. Each case leaves exactly one mechanism able to catch it.
 
 Its failure means the canonical shape does not hold across adapters, so every downstream evaluator result would be comparing responses that were never made comparable. Dependents do not execute.
 
-**Inventory: 287 cases, 133 negative, 137 positive, 17 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
+**Inventory: 295 cases, 136 negative, 142 positive, 17 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
 
 ## 11. Traceability
 

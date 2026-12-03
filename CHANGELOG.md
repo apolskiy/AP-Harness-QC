@@ -29,6 +29,23 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### Each request's duration is kept in a committed file, 2026-12-03
+
+**Why.** Each engine's timeout is to be taken from how long its requests
+actually take. Those durations were recorded only in run artifacts, which
+GitHub deletes after 90 days, so the figures behind a timeout could not be
+checked again once the runs expired.
+
+**What changed.**
+- `execution/request_timings.py` reads every candidate and judge attempt out
+  of an exchange report into one record: run, commits, case, observation,
+  role, engine, model, attempt, status, error and elapsed time.
+- `tools/extract_request_timings.py` writes a run's records to
+  `records/timings/<run id>.jsonl` in the case repository, each attempt once,
+  and never rewrites a run already recorded.
+- `docs/design/tier2_execution.md` section 7.15.8, requirement
+  `MQC_REQ_HAR_EXE_0162`, cases `460030` to `460037`.
+
 ### Every request is sent with the roster's timeout, 2026-12-03
 
 **Why.** The P2-P4 band of gemini regression run 46994658662 waited on one

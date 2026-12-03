@@ -17953,3 +17953,29 @@ then ran. `portfolio/banned_shell_attempts.py`, rerun on 2026-12-03 over
 every transcript, finds 3336 calls carrying a banned shape: 3297 ran and 39
 were refused, 17 of them Bash `python -c`. Nothing has run after its ban
 since 2026-11-19.
+
+## 2026-12-03: each request's duration is kept in a committed file
+
+**What was found.** With the 60-second timeout pushed, the owner asked how
+long requests actually take. Every live attempt records `elapsed_ms`, so 21
+runs' report artifacts were tallied without a new run. gemini-4-carbon as
+candidate: median 10.3 s, slowest 220.4 s, 7 of 165 requests over 60 s. grok:
+11 of 874 over 60 s. One argon judgement took 146.4 s. The 60-second limit
+would have cut all of these off, and a cut-off request is still billed.
+
+**The owner's rulings.** The judge's timeout is separate from the
+candidate's, through the same adapter path; each engine has its own values;
+"values need to be extracted from data". The artifacts holding that data
+expire after 90 days and a hosted database would not last either, so the
+data is kept in git: "save data in the current branch. And in case of merges
+keep the one in the main branch", and backfill the runs that exist.
+
+**What was built.** `execution/request_timings.py` and
+`tools/extract_request_timings.py` write one JSON-lines file per run, each
+attempt once, never rewriting a run already recorded. Named by run, two
+branches never hold different contents at the same path, so a merge keeps
+what main has. Cases `460030` to `460037`.
+
+**The backfill**: 35 runs since wire capture began on 2026-11-20, 5,843
+successful requests, written to the case repository's `records/timings/`.
+Six earlier runs predate wire capture and hold no attempts.
