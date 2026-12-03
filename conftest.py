@@ -3,7 +3,7 @@
 """The harness's pytest configuration, which wires the run's hooks and shared fixtures.
 
 Created: 2026-09-26
-Last updated: 2026-11-17
+Last updated: 2026-12-03
 
 This file contains the pytest hooks for this repository's suite, which declare
 the execution flags, record the invocation, label each case's Allure severity
@@ -12,7 +12,9 @@ grouping, select the requested bands and modules, order and enforce
 dependencies between cases, record each assertion as a step, refuse a skipped
 or empty precondition, and print the band summary. It also holds the shared
 fixtures, sample anchors, rubric, task and rule payloads, minimal and furnished
-evaluation cases, a canary rule set, and a temporary-file writer. Each hook
+evaluation cases, a canary rule set, a temporary-file writer, and the two
+fixtures the modules driving the real SDKs share: one refusing every real
+HTTP send, and one planting a credential under every engine's variable. Each hook
 delegates to the :mod:`cmn` module that owns its behaviour.
 
 **Pytest loads it for every run from this repository's root**, before
@@ -45,6 +47,7 @@ import os
 from pathlib import Path
 from typing import Any, Iterator
 
+import httpx
 import pytest
 
 from cmn.environments import (
@@ -93,6 +96,7 @@ from execution.adapters.registry import credential_variables
 from execution.preflight import served_facts
 from ingestion.cases import build_case_id
 from ingestion.schemas import EvaluationCase, GoldenRuleSet, Rubric, TaskDataSet
+from tests.execution.wire_doubles import PLANTED_KEY, WIRE_ENGINES
 
 logger = logging.getLogger(__name__)
 
@@ -425,6 +429,58 @@ def fixture_write_text_file(tmp_path: Path) -> Iterator[Any]:
         return target
 
     yield write
+
+
+@pytest.fixture(name="offline")
+def fixture_offline(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Refuse every real HTTP send, so a case whose wiring is broken fails offline.
+
+    **Found by the first run of the wire cases**, before the transport was
+    wired: the SDKs fell back to their own transports and sent the planted
+    credential to two providers, which rejected it. A unit case reaching the
+    network is a defect whatever it sends. Applied by the modules that drive
+    the real SDKs, through ``pytest.mark.usefixtures("offline")``.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): pytest's patcher.
+
+    Returns:
+        None
+    """
+
+    def refuse(_transport: Any, request: httpx.Request) -> httpx.Response:
+        """Fail the send instead of making it.
+
+        Args:
+            _transport (Any): The transport asked to send.
+            request (httpx.Request): What it was asked to send.
+
+        Returns:
+            httpx.Response: Never.
+
+        Raises:
+            AssertionError: Always.
+        """
+        raise AssertionError(f"a unit case reached the network: {request.url.host}")
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", refuse)
+
+
+@pytest.fixture(name="planted")
+def fixture_planted(monkeypatch: pytest.MonkeyPatch) -> str:
+    """Plant the credential under every engine's variable, and clear what would override it.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): pytest's patcher.
+
+    Returns:
+        str: The planted credential.
+    """
+    for name in ("GOOGLE_API_KEY", "OPENAI_BASE_URL", "ANTHROPIC_BASE_URL", "OPENAI_LOG"):
+        monkeypatch.delenv(name, raising=False)
+    for engine in WIRE_ENGINES.values():
+        monkeypatch.setenv(engine.key_variable, PLANTED_KEY)
+    return PLANTED_KEY
 
 
 @pytest.fixture(name="minimal_case")

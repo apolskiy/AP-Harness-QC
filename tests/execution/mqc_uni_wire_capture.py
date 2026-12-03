@@ -14,20 +14,17 @@ credential reaches a recorded header, by name and by value, each mechanism
 tested with the other unable to help; ``TestMQCProviderError``, which checks
 that a failed attempt keeps the provider's body or error message, scrubbed and
 capped, in every run, and that a skipped dispatch and a failed judgement carry
-its status, request identifier and message; ``TestMQCLogScrubbing``, which
-checks that no credential or query string reaches the log; and
-``TestMQCWireTimeout``, which checks that every candidate, judge and probe
-request is sent with the roster's timeout, never with none, and that a reply
-that never arrives skips its case as a timeout and the run goes on.
+its status, request identifier and message; and ``TestMQCLogScrubbing``,
+which checks that no credential or query string reaches the log. The request
+timeout's cases are in ``mqc_uni_request_timeout.py``.
 
 The cases drive the real SDKs through ``httpx.MockTransport``, so the headers
-and timeouts asserted are the ones each SDK builds, and nothing leaves the
-process.
+asserted are the ones each SDK builds, and nothing leaves the process.
 
 A failure here is **not a model finding**, so the module carries no priority
 marker, per ``framework-rules.md`` section 3.3.
 
-Specified by ``docs/design/tier2_execution.md`` sections 7.15, 7.15.6 and 7.15.7.
+Specified by ``docs/design/tier2_execution.md`` sections 7.15 and 7.15.6.
 """
 
 # ------------------------------------------------------------- cases in here
@@ -61,13 +58,6 @@ Specified by ``docs/design/tier2_execution.md`` sections 7.15, 7.15.6 and 7.15.7
 # TestMQCLogScrubbing
 #   460014  no_credential_reaches_the_log_with_sdks_at_debug
 #   460015  a_log_record_with_a_credential_or_query_is_scrubbed
-# TestMQCWireTimeout
-#   460024  each_adapter_sends_with_the_timeout_it_was_given
-#   460025  an_adapter_given_no_timeout_never_sends_without_one
-#   460026  the_dispatch_plan_timeout_reaches_the_candidate_request
-#   460027  the_roster_timeout_reaches_the_judge_request
-#   460028  the_probe_reads_each_engine_with_its_roster_timeout
-#   460029  a_reply_that_never_arrives_skips_its_case_as_a_timeout
 # ------------------------------------------------------------ end of cases
 
 import dataclasses
@@ -83,13 +73,11 @@ import pytest
 
 from cmn import log_scrubbing
 from cmn.case_steps import step
-from cmn.config import DEFAULT_TIMEOUT_MS, EngineConfig, load_engines
 from evaluation.pipeline import evaluate_observation
 from execution import wire
 from execution.adapters.registry import adapter_for
 from execution.dispatch import DispatchPlan, DispatchSession, dispatch_case
-from execution.judge_channel import JudgeChannel, JudgementPlan, judge_channel_from_roster
-from execution.preflight import probe_roster
+from execution.judge_channel import JudgeChannel, JudgementPlan
 from execution.replay import hash_request, load_fixture, FixtureKey
 from ingestion.schemas import EvaluationCase
 from tests.evaluation.pipeline_support import (
@@ -99,11 +87,10 @@ from tests.execution.dispatch_support import FakeClock
 from tests.execution.judge_breaker_doubles import AWARDED, JudgeRequestDouble
 from tests.execution.wire_doubles import (
     CREDIT_MESSAGE, ECHO_URL, ERROR_TRACE, PLANTED_KEY, WIRE_ENGINES, WatchedStream,
-    dispatch_minimal, mock_recorder, provider_error, reply_handler, send_through, sent_timeouts,
-    serve_mock,
+    dispatch_minimal, mock_recorder, provider_error, reply_handler, send_through, serve_mock,
 )
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("offline")]
 
 _ENGINES = tuple(sorted(WIRE_ENGINES))
 
@@ -112,57 +99,6 @@ _TRACED: tuple[str, ...] = (
     "status 400", f"request-id {ERROR_TRACE[0][1]}", f"date {ERROR_TRACE[1][1]}",
     CREDIT_MESSAGE,
 )
-
-
-@pytest.fixture(name="offline", autouse=True)
-def fixture_offline(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Refuse every real HTTP send, so a case whose wiring is broken fails offline.
-
-    **Found by the first run of these cases**, before the transport was wired:
-    the SDKs fell back to their own transports and sent the planted credential
-    to two providers, which rejected it. A unit case reaching the network is a
-    defect whatever it sends.
-
-    Args:
-        monkeypatch (pytest.MonkeyPatch): pytest's patcher.
-
-    Returns:
-        None
-    """
-
-    def refuse(_transport: Any, request: httpx.Request) -> httpx.Response:
-        """Fail the send instead of making it.
-
-        Args:
-            _transport (Any): The transport asked to send.
-            request (httpx.Request): What it was asked to send.
-
-        Returns:
-            httpx.Response: Never.
-
-        Raises:
-            AssertionError: Always.
-        """
-        raise AssertionError(f"a unit case reached the network: {request.url.host}")
-
-    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", refuse)
-
-
-@pytest.fixture(name="planted")
-def fixture_planted(monkeypatch: pytest.MonkeyPatch) -> str:
-    """Plant the credential under every engine's variable, and clear what would override it.
-
-    Args:
-        monkeypatch (pytest.MonkeyPatch): pytest's patcher.
-
-    Returns:
-        str: The planted credential.
-    """
-    for name in ("GOOGLE_API_KEY", "OPENAI_BASE_URL", "ANTHROPIC_BASE_URL", "OPENAI_LOG"):
-        monkeypatch.delenv(name, raising=False)
-    for engine in WIRE_ENGINES.values():
-        monkeypatch.setenv(engine.key_variable, PLANTED_KEY)
-    return PLANTED_KEY
 
 
 class TestMQCWireCapture:
@@ -704,158 +640,3 @@ class TestMQCLogScrubbing:
         message = caplog.records[-1].getMessage()
         assert PLANTED_KEY not in message and "?key=" not in message, message
         assert ECHO_URL in message, "the scrubbing removed the URL rather than its query"
-
-
-class TestMQCWireTimeout:
-    """Every request is sent with the roster's timeout, and a reply that never comes skips."""
-
-    def MQC_EXE_UNI_460024_each_adapter_sends_with_the_timeout_it_was_given(
-        self, planted: str, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """All four engines carry the given timeout to the transport, in every phase.
-
-        Args:
-            planted (str): The planted credential.
-            monkeypatch (pytest.MonkeyPatch): pytest's patcher.
-
-        Returns:
-            None
-        """
-        assert planted
-        for engine in _ENGINES:
-            sent: list[httpx.Request] = []
-            serve_mock(monkeypatch, reply_handler(WIRE_ENGINES[engine].reply, sent=sent))
-            dispatch_minimal(engine, timeout_ms=1500)
-            assert len(sent) == 1, (engine, sent)
-            assert sent_timeouts(sent[0]) == {1.5}, (engine, sent[0].extensions)
-
-    def MQC_EXE_UNI_460025_an_adapter_given_no_timeout_never_sends_without_one(
-        self, planted: str, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An adapter built with no timeout sends with the roster's default, never unbounded.
-
-        **The defect this closes**: the gemini library sets no timeout of its
-        own, so its adapter sent every request with none, and one reply that
-        never came held a live band until the job's six-hour limit.
-
-        Args:
-            planted (str): The planted credential.
-            monkeypatch (pytest.MonkeyPatch): pytest's patcher.
-
-        Returns:
-            None
-        """
-        assert planted
-        default_sec = DEFAULT_TIMEOUT_MS / 1000.0
-        for engine in _ENGINES:
-            sent: list[httpx.Request] = []
-            serve_mock(monkeypatch, reply_handler(WIRE_ENGINES[engine].reply, sent=sent))
-            dispatch_minimal(engine)
-            assert sent_timeouts(sent[0]) == {default_sec}, (engine, sent[0].extensions)
-
-    def MQC_EXE_UNI_460026_the_dispatch_plan_timeout_reaches_the_candidate_request(
-        self, planted: str, monkeypatch: pytest.MonkeyPatch, minimal_case: EvaluationCase,
-        tmp_path: Path,
-    ) -> None:
-        """A live dispatch builds its adapter with the plan's timeout.
-
-        Args:
-            planted (str): The planted credential.
-            monkeypatch (pytest.MonkeyPatch): pytest's patcher.
-            minimal_case (EvaluationCase): The case to dispatch.
-            tmp_path (Path): The fixture root.
-
-        Returns:
-            None
-        """
-        assert planted
-        sent: list[httpx.Request] = []
-        serve_mock(monkeypatch, reply_handler(WIRE_ENGINES["gemini"].reply, sent=sent))
-        clock = FakeClock()
-        session = DispatchSession(monotonic=clock.monotonic, delay=clock.sleep)
-        plan = DispatchPlan(mode="live", fixture_root=tmp_path, timeout_ms=2500)
-        outcome = dispatch_case(minimal_case, "gemini", plan, session, 0)
-        assert outcome.measured and len(sent) == 1, outcome
-        assert sent_timeouts(sent[0]) == {2.5}, sent[0].extensions
-
-    def MQC_EXE_UNI_460027_the_roster_timeout_reaches_the_judge_request(
-        self, planted: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
-        """A judge channel built from the roster sends with the judge engine's timeout.
-
-        Args:
-            planted (str): The planted credential.
-            monkeypatch (pytest.MonkeyPatch): pytest's patcher.
-            tmp_path (Path): Where the roster is written.
-
-        Returns:
-            None
-        """
-        assert planted
-        step(2, "write a roster giving the judge engine a timeout of its own")
-        roster = tmp_path / "engines.yaml"
-        roster.write_text(
-            "engines:\n  grok:\n    model: grok-wire\n    timeout_ms: 2500\n", encoding="utf-8"
-        )
-        assert load_engines(roster)["grok"].timeout_ms == 2500, "the roster did not load"
-        reply = json.loads(json.dumps(WIRE_ENGINES["grok"].reply))
-        reply["choices"][0]["message"]["content"] = json.dumps(AWARDED)
-        sent: list[httpx.Request] = []
-        serve_mock(monkeypatch, reply_handler(reply, sent=sent))
-
-        step(3, "judge once through the channel the roster builds")
-        channel = judge_channel_from_roster(roster, "grok", plan=JudgementPlan())
-        assert channel.invoke(JudgeRequestDouble()) == AWARDED
-        assert len(sent) == 1 and sent_timeouts(sent[0]) == {2.5}, sent[0].extensions
-
-    def MQC_EXE_UNI_460028_the_probe_reads_each_engine_with_its_roster_timeout(
-        self, planted: str, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The version probe asks every rostered engine with that engine's timeout.
-
-        Args:
-            planted (str): The planted credential.
-            monkeypatch (pytest.MonkeyPatch): pytest's patcher.
-
-        Returns:
-            None
-        """
-        assert planted
-        for index, engine in enumerate(_ENGINES):
-            sent: list[httpx.Request] = []
-            serve_mock(monkeypatch, reply_handler({}, sent=sent))
-            timeout_ms = 1000 + 500 * index
-            probe_roster({engine: EngineConfig(engine, f"{engine}-wire", timeout_ms=timeout_ms)})
-            assert sent, (engine, "the probe sent nothing")
-            assert sent_timeouts(sent[0]) == {timeout_ms / 1000.0}, (engine, sent[0].extensions)
-
-    def MQC_EXE_UNI_460029_a_reply_that_never_arrives_skips_its_case_as_a_timeout(
-        self, planted: str, monkeypatch: pytest.MonkeyPatch, minimal_case: EvaluationCase,
-        tmp_path: Path,
-    ) -> None:
-        """A read timeout through the real gemini SDK skips the case, and the run goes on.
-
-        Args:
-            planted (str): The planted credential.
-            monkeypatch (pytest.MonkeyPatch): pytest's patcher.
-            minimal_case (EvaluationCase): The case to dispatch.
-            tmp_path (Path): The fixture root.
-
-        Returns:
-            None
-        """
-        assert planted
-        step(2, "answer every attempt of the first case with a read timeout")
-        stalled = tuple(httpx.ReadTimeout("no reply") for _ in range(20))
-        serve_mock(monkeypatch, reply_handler(WIRE_ENGINES["gemini"].reply, failures=stalled))
-        clock = FakeClock()
-        session = DispatchSession(monotonic=clock.monotonic, delay=clock.sleep)
-        plan = DispatchPlan(mode="live", fixture_root=tmp_path, timeout_ms=1000)
-        skipped = dispatch_case(minimal_case, "gemini", plan, session, 0)
-        assert not skipped.measured, skipped
-        assert skipped.taxonomy_code == "QC_HARNESS_CANDIDATE_TIMEOUT", skipped
-
-        step(4, "the next case is answered and measured")
-        serve_mock(monkeypatch, reply_handler(WIRE_ENGINES["gemini"].reply))
-        answered = dispatch_case(minimal_case, "gemini", plan, session, 1)
-        assert answered.measured, answered

@@ -55,7 +55,7 @@ from typing import Any, Optional
 
 from cmn.tokens import TokenUsage
 from cmn.config import (
-    DEFAULT_TIMEOUT_MS,
+    DEFAULT_JUDGE_TIMEOUT_MS,
     load_engines,
     load_judge_engine,
     load_judge_model,
@@ -113,9 +113,10 @@ class JudgementPlan:
             charged after each live judgement; its pacing is not used. Absent
             means the judge spends against no ceiling. **Excluded from
             comparison and hashing**, being state rather than a choice.
-        timeout_ms (int): Every judge request's timeout. **Mirrors
-            `DispatchPlan.timeout_ms`**; :func:`judge_channel_from_roster` sets
-            it from the judge engine's roster entry (design section 7.15.7).
+        timeout_ms (int): Every judge request's timeout, separate from the
+            candidate's `DispatchPlan.timeout_ms`;
+            :func:`judge_channel_from_roster` sets it from the judge engine's
+            roster `judge_timeout_ms` (design section 7.15.9).
     """
 
     mode: str = "live"
@@ -124,7 +125,7 @@ class JudgementPlan:
     fill_gaps: bool = False
     record: bool = False
     budget: Optional[DispatchSession] = field(default=None, compare=False, hash=False)
-    timeout_ms: int = DEFAULT_TIMEOUT_MS
+    timeout_ms: int = DEFAULT_JUDGE_TIMEOUT_MS
 
     def __post_init__(self) -> None:
         """Refuse a plan that cannot do what it says.
@@ -628,7 +629,8 @@ def judge_channel_from_roster(
             judgements. Default false, matching the candidate rule.
         plan (Optional[JudgementPlan]): How judgements are obtained. Absent
             means live with no recording. **Its timeout is replaced** by the
-            resolved engine's roster entry (design section 7.15.7).
+            resolved engine's roster `judge_timeout_ms` (design section
+            7.15.9).
 
     Returns:
         JudgeChannel: Paced and timed out from the roster entry for the
@@ -669,6 +671,6 @@ def judge_channel_from_roster(
         keep_connection=keep_connection,
         plan=dataclasses.replace(
             plan or JudgementPlan(),
-            timeout_ms=entry.timeout_ms if entry is not None else DEFAULT_TIMEOUT_MS,
+            timeout_ms=entry.judge_timeout_ms if entry is not None else DEFAULT_JUDGE_TIMEOUT_MS,
         ),
     )

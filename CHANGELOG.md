@@ -29,6 +29,22 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### The judge's timeout is separate from the candidate's, 2026-12-03
+
+**Why.** One engine is the candidate in one run and the judge in another,
+and the roles take different times: gemini-4-argon's slowest judgement took
+146.4 s against 56.7 s as candidate. One `timeout_ms` per engine had to be
+wrong for one role.
+
+**What changed.**
+- Each roster entry takes `judge_timeout_ms` beside `timeout_ms`;
+  `judge_channel_from_roster` sends every judge request with it, through the
+  same adapter path the candidate uses.
+- `DEFAULT_JUDGE_TIMEOUT_MS`, 120000, applies where the roster states none and
+  to a judge channel built without a roster.
+- `docs/design/tier2_execution.md` section 7.15.9, requirement
+  `MQC_REQ_HAR_EXE_0163`, cases `460027`, `460038` and `460039`.
+
 ### Each request's duration is kept in a committed file, 2026-12-03
 
 **Why.** Each engine's timeout is to be taken from how long its requests

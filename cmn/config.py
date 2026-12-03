@@ -65,6 +65,11 @@ _REDACTED: Final[str] = "[REDACTED]"
 # sent without a timeout (`tier2_execution.md` section 7.15.7).
 DEFAULT_TIMEOUT_MS: Final[int] = 60000
 
+# EVERY JUDGE REQUEST'S TIMEOUT WHERE THE ROSTER STATES NONE, in milliseconds.
+# Separate from the candidate's, because one engine is a candidate in one run
+# and the judge in another (`tier2_execution.md` section 7.15.9).
+DEFAULT_JUDGE_TIMEOUT_MS: Final[int] = 120000
+
 
 @dataclass(frozen=True)
 class EngineConfig:
@@ -77,9 +82,10 @@ class EngineConfig:
         spacing_sec (float): Minimum interval between live requests. Free-tier
             ceilings differ, so this is per engine.
         observations (int): How many repeat observations per case (A4).
-        timeout_ms (int): Every request to this engine, as candidate, judge or
-            probe, is sent with it. Changing it changes results, so it is
-            recorded.
+        timeout_ms (int): Every request to this engine as candidate or probe
+            is sent with it. Changing it changes results, so it is recorded.
+        judge_timeout_ms (int): Every request to this engine as the judge is
+            sent with it.
     """
 
     engine: str
@@ -87,6 +93,7 @@ class EngineConfig:
     spacing_sec: float = 0.0
     observations: int = 3
     timeout_ms: int = DEFAULT_TIMEOUT_MS
+    judge_timeout_ms: int = DEFAULT_JUDGE_TIMEOUT_MS
 
 
 @dataclass(frozen=True)
@@ -281,6 +288,7 @@ def load_engines(path: Path) -> dict[str, EngineConfig]:
             spacing_sec=float(entry.get("spacing_sec", 0.0)),
             observations=int(entry.get("observations", 3)),
             timeout_ms=int(entry.get("timeout_ms", DEFAULT_TIMEOUT_MS)),
+            judge_timeout_ms=int(entry.get("judge_timeout_ms", DEFAULT_JUDGE_TIMEOUT_MS)),
         )
     return engines
 

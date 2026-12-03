@@ -2007,7 +2007,7 @@ request it sends, in each of the connect, read, write and pool phases:
 | Request | Takes its timeout from |
 |---|---|
 | The candidate's | `DispatchPlan.timeout_ms`, which the consumer sets from the engine's roster entry |
-| The judge's | `JudgementPlan.timeout_ms`, which `judge_channel_from_roster` sets from the judge engine's roster entry |
+| The judge's | `JudgementPlan.timeout_ms`, which `judge_channel_from_roster` sets from the judge engine's roster `judge_timeout_ms` (section 7.15.9) |
 | The version probe's | Each rostered engine's own entry |
 | An adapter built with none | `DEFAULT_TIMEOUT_MS`, the roster's default of 60000. **No request is ever sent without a timeout** |
 
@@ -2061,6 +2061,27 @@ naming the line.
 2026-11-20 whose artifacts held attempts: 5,843 successful requests.
 
 Cases `460030` to `460037`. Requirement: `MQC_REQ_HAR_EXE_0162`.
+
+#### 7.15.9 The judge's timeout is separate from the candidate's
+
+**What was wrong.** Each engine had one `timeout_ms`, applied to it as
+candidate and as judge. One engine is the candidate in one run and the judge
+in another, and the two roles take different times: over the runs recorded on
+2026-12-03, claude's slowest candidate reply took 33.0 s and its slowest
+judgement 10.6 s, and gemini-4-argon's slowest judgement took 146.4 s against
+56.7 s as candidate. One value had to be wrong for one role.
+
+**So each roster entry carries two**, set through the same adapter path:
+
+| Field | Applies to | Where absent |
+|---|---|---|
+| `timeout_ms` | The engine as candidate, and its version probe | `DEFAULT_TIMEOUT_MS`, 60000 |
+| `judge_timeout_ms` | The engine as judge, through `judge_channel_from_roster` into `JudgementPlan.timeout_ms` | `DEFAULT_JUDGE_TIMEOUT_MS`, 120000 |
+
+**A judge channel built without a roster takes the judge default**, so a
+judgement is never sent with the candidate's limit by omission.
+
+Cases `460027`, `460038` and `460039`. Requirement: `MQC_REQ_HAR_EXE_0163`.
 
 ## 8. Rate Limiting
 
@@ -3294,6 +3315,8 @@ the twenty-first check and any fifth engine are in the partition
 | `460035` | P | `the_tool_writes_a_run_from_its_reports` (7.15.8) |
 | `460036` | N | `the_tool_never_rewrites_a_run_and_refuses_no_reports` (7.15.8) |
 | `460037` | P | `every_registered_engine_is_named_by_its_host` (7.15.8) |
+| `460038` | N | `a_roster_with_no_judge_timeout_judges_with_the_judge_default` (7.15.9) |
+| `460039` | N | `a_judge_plan_given_no_timeout_judges_with_the_judge_default` (7.15.9) |
 
 #### 10.1.0 The twenty-first conformance check, and why it is not in `1138xx`
 
@@ -3393,7 +3416,7 @@ nothing. Each case leaves exactly one mechanism able to catch it.
 
 Its failure means the canonical shape does not hold across adapters, so every downstream evaluator result would be comparing responses that were never made comparable. Dependents do not execute.
 
-**Inventory: 295 cases, 136 negative, 142 positive, 17 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
+**Inventory: 297 cases, 138 negative, 142 positive, 17 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
 
 ## 11. Traceability
 

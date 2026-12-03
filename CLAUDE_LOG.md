@@ -17979,3 +17979,26 @@ what main has. Cases `460030` to `460037`.
 **The backfill**: 35 runs since wire capture began on 2026-11-20, 5,843
 successful requests, written to the case repository's `records/timings/`.
 Six earlier runs predate wire capture and hold no attempts.
+
+## 2026-12-03: the judge's timeout is separate from the candidate's
+
+**What was wrong.** Each engine had one `timeout_ms` for both roles. The
+recorded runs show the roles differ: claude's slowest candidate reply 33.0 s
+against 10.6 s as judge, gemini-4-argon's slowest judgement 146.4 s against
+56.7 s as candidate. The owner: "separate judge timeout from eval timeout,
+they can use the same function but with different parameter".
+
+**The fix.** Each roster entry takes `judge_timeout_ms`, default 120000, and
+`judge_channel_from_roster` sends judge requests with it through the same
+adapter constructor. `460027` now gives the entry a candidate timeout unlike
+the judge one; it and the new `460038` and `460039` failed before the fix,
+each showing the judge request sent with the candidate's 7.5 s or the 60 s
+default.
+
+## 2026-12-03: Banned shell shapes, recounted again
+
+**One more refusal.** While running the wire cases after the judge timeout
+fix I put a stray `sed -i` into a Bash command, and the hook refused the whole
+call; the same command without it then ran. `portfolio/banned_shell_attempts.py`,
+rerun, counts 3337 calls carrying a banned shape: 3297 ran and 40 were refused.
+Nothing has run after its ban since 2026-11-19.
