@@ -34,7 +34,6 @@ becomes a question.
 
 | Item | Done when |
 |---|---|
-| gemini's judge timeout from carbon's own judgements | `config/engines.yaml` gives gemini 300 s as judge from argon's slowest judgement, because carbon had not judged on 2026-12-03. Done when carbon's judgements are in `records/timings/` and `tools/timeout_values.py` is rerun and the roster reset from it |
 | The timeout in force is logged | Each band and each debug run logs, at its start, the candidate's and the judge's engine, model and timeout; a unit case asserts the line |
 | Request durations in the run summary | After passed, failed and skipped, one line for the candidate and one for the judge: requests, median, mean, p95, max and the count over the timeout; unit cases cover a run with requests, one with none, and one with a timeout |
 | Calibration reports carry their wire attempts | A calibration run's report holds each judge request's attempts, so a judge's durations are measured; it held none on 2026-12-03 |

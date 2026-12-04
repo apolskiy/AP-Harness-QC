@@ -29,6 +29,21 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### gemini's timeouts are reset from carbon's own judgements, 2026-12-03
+
+**Why.** gemini's judge timeout was 300 s, taken from argon's slowest
+judgement because carbon had not judged yet. carbon's first judgements, in
+the local recording runs of 2026-12-03, took up to 291.4 s, and one ran into
+the 300 s limit: the server answered 504 at 299.5 s and case 134502 skipped.
+The same runs held a carbon candidate reply of 382.1 s, against the 480 s
+limit.
+
+**What changed.**
+- `config/engines.yaml`: gemini 780 s as candidate and 600 s as judge, from
+  `tools/timeout_values.py` over 47 runs. claude, grok and openai are
+  unchanged.
+- `docs/design/tier2_execution.md` section 7.15.10: the values table.
+
 ### Each engine's timeouts come from its measured durations, 2026-12-03
 
 **Why.** 60 s for every engine would have cut off 7 of gemini-4-carbon's 165

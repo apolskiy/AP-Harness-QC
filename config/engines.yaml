@@ -16,7 +16,7 @@
 # twice the slowest successful reply rounded up to a whole minute and never
 # under 120 seconds. `timeout_ms` is the engine as candidate and probe,
 # `judge_timeout_ms` the engine as judge (`tier2_execution.md` sections 7.15.9
-# and 7.15.10). Set 2026-12-03 from 35 runs; rerun the tool and reset them
+# and 7.15.10). Set 2026-12-03 from 47 runs; rerun the tool and reset them
 # when the tracked durations move.
 engines:
   gemini:
@@ -51,10 +51,10 @@ engines:
     # and masks it.
     spacing_sec: 4.0
     observations: 3
-    # carbon's slowest candidate reply 220.4 s. carbon has not judged yet, so
-    # the judge value is argon's slowest judgement, 146.4 s.
-    timeout_ms: 480000
-    judge_timeout_ms: 300000
+    # Reset 2026-12-03 from 47 runs, carbon's first judgements among them:
+    # carbon's slowest candidate reply 382.1 s, its slowest judgement 291.4 s.
+    timeout_ms: 780000
+    judge_timeout_ms: 600000
   openai:
     # MOVED 2026-11-05 from gpt-4.1, an April 2025 snapshot, to GPT-6 Astra,
     # the provider's top tier (A3, revision of 2026-11-05).

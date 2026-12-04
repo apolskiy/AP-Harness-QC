@@ -2105,12 +2105,12 @@ exceeded by half the requests or more, and a request cut off is still billed.
 **Only a successful attempt is a duration.** A 429 answers at once and a
 timeout ends at the limit, so neither says how long a reply takes.
 
-**Set 2026-12-03 from 35 runs:**
+**Set 2026-12-03 from 47 runs:**
 
 | Engine | `timeout_ms` | From | `judge_timeout_ms` | From |
 |---|---|---|---|---|
 | claude | 120000 | slowest 33.0 s, under the floor | 120000 | slowest 10.6 s |
-| gemini | 480000 | gemini-4-carbon slowest 220.4 s | 300000 | carbon has not judged; gemini-4-argon slowest 146.4 s |
+| gemini | 780000 | gemini-4-carbon slowest 382.1 s | 600000 | gemini-4-carbon slowest 291.4 s |
 | grok | 240000 | slowest 105.5 s | 120000 | never judged |
 | openai | 120000 | slowest 23.0 s | 120000 | never judged |
 

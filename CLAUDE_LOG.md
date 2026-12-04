@@ -18023,3 +18023,25 @@ the hook refused it; the command without it then ran. The recount is 3338
 calls carrying a banned shape: 3297 ran and 41 were refused. Two refusals in
 one session, each a shape appended to a command that needed none, which is
 the filler the no-filler rule exists to stop.
+
+## 2026-12-03: gemini's timeouts reset from carbon's own judgements
+
+**What ran.** gemini's 96 cases were recorded again locally, live, in batches
+of ten at the owner's instruction so a failure costs one batch: 88 of 91
+passed and 3 skipped, five more having been recorded before an earlier local
+run was stopped for low memory.
+
+**What the batches measured.** carbon judged for the first time. 172
+judgements: median 6.5 s, p95 46.0 s, slowest 291.4 s. One ran into the
+300 s judge limit set from argon: the server answered 504 at 299.5 s and
+134502 skipped. The slowest carbon candidate reply was 382.1 s, under the
+480 s limit.
+
+**The 504 is our own timeout.** The Gen AI library sends the client timeout to
+the server as an `X-Server-Timeout` header, so the server ends the request at
+our deadline and answers 504 just before the client would time out. The
+harness reports it as `QC_HARNESS_GATEWAY_FAILURE`; regression run
+47205773365 showed the same at 60 s, five times.
+
+**The values**, `tools/timeout_values.py` over 47 runs: gemini 780 s as
+candidate and 600 s as judge. claude, grok and openai are unchanged.
