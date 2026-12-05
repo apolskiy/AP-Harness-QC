@@ -3,7 +3,7 @@
 """Result emission, which publishes each case's observations to its Allure result.
 
 Created: 2026-10-04
-Last updated: 2026-10-24
+Last updated: 2026-12-05
 
 This file contains ``begin_case``, which clears the previous case's record,
 with ``current_run_context`` and ``reset_run_context`` for the context it keeps;
@@ -297,10 +297,29 @@ def publish_result(item: Any, report: Any) -> int:
     if not report.passed and not getattr(report, "skipped", False):
         attach_history(item, recorded)
     # EVERY CASE THAT DISPATCHED, whatever its verdict, so the prompt is in the
-    # artefact for a pass as for a failure (section 5.5).
-    if any(getattr(outcome, "response", None) is not None for _, outcome in recorded):
+    # artefact for a pass as for a failure (section 5.5), and for a case whose
+    # every request failed, which holds a request and no response (5.5.1).
+    if any(_dispatched(outcome) for _, outcome in recorded):
         attach_exchanges(item, recorded, tuple(_EVALUATED))
     return len(observations)
+
+
+def _dispatched(outcome: Any) -> bool:
+    """Report whether an observation's outcome sent anything.
+
+    Args:
+        outcome (Any): The dispatch outcome, or None where nothing was dispatched.
+
+    Returns:
+        bool: True where it holds a response, a request or a wire attempt.
+    """
+    if outcome is None:
+        return False
+    return (
+        getattr(outcome, "response", None) is not None
+        or getattr(outcome, "request", None) is not None
+        or bool(getattr(outcome, "wire_attempts", ()))
+    )
 
 
 def attach_exchanges(

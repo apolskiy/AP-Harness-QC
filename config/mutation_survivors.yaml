@@ -79,7 +79,7 @@ survivors:
   cmn/layers.py:
     digest: d866842446e9bf1d8a168d3a4c8f9f0dbdc3515de36e3a6b2485adb98f7d6dfb
   cmn/environments.py:
-    digest: 9d335ee4091409ea83da1e2a5c075a2a20c7f45f72b6bd243d96f9c12d97e4d9
+    digest: 60aadcc4546810f5198c90e5697ae4efa0b4766c4637d47b056dfa61c5ef568a
     accepted:
       - mutation: "line 115: 1 to 2"
         kind: unobservable

@@ -1513,6 +1513,49 @@ requires.
 | `112419` | The report carries each observation's request, response, screen matches, checks, and the judge prompt with its scores, or why it was not judged, with credentials redacted |
 | `112420` | A passing case and a failing case each attach `exchanges`; a case that dispatched nothing attaches none, and the vendor report still attaches on a failure only |
 
+#### 5.5.1 A case whose every request failed attaches its exchanges too
+
+Added 2026-12-05, found while designing the run diagnostics
+(`tier2_execution.md` section 7.15.11).
+
+**What was wrong.** The table above says `exchanges` is attached to every
+case that dispatched anything, and `publish_result` attached it only where an
+observation held a response. A case whose every candidate request failed, a
+504 at the deadline or a 400 rejecting the request, was recorded with its
+request and every HTTP attempt and published neither. **It is the case a
+reader most needs**: with no response, the request as sent is what is
+compared against the provider's current API reference, and an API that
+changed shows there and nowhere else.
+
+**So the condition is a dispatch, not a response.** An observation whose
+outcome carries a request or a wire attempt dispatched something, and its
+case attaches `exchanges`, carrying `request`, `wire_attempts` with each
+status and the provider's error body, `response` as null, and the code it
+skipped on. A case that dispatched nothing, a quarantined case or one skipped
+behind a stopped judge, records no outcome and still attaches none.
+
+**What reaches the artifact is redacted wherever it sits.** The HTTP attempts
+were already redacted as they were recorded (`tier2_execution.md` section
+7.15.2): headers by name and by value, the URL without its query, the error
+body scrubbed. `cmn.config.redact` covered the rest by exact field name only,
+which missed a field called `x_goog_api_key` or `authorization` and any key
+pasted inside a longer text. It now replaces:
+
+| What | Replaced when |
+|---|---|
+| A field's value | Its name is in `FORBIDDEN_KEYS`, reads as a credential to `credential_shaped_name` (`API_KEY`, `X_GOOG_API_KEY`, `ACCESS_TOKEN`), or is `authorization`, `proxy_authorization`, `cookie`, `user`, `user_id` or `username` |
+| Part of a text | It carries an issued credential's prefix (`cmn.credentials.credential_value_pattern`), or is the value of a credential read from the environment (`cmn.log_scrubbing.credential_values`) |
+| The user and password in a URL | Always: `https://name:secret@host` becomes `https://[REDACTED]@host` |
+
+**A field counting tokens is not a credential**: `max_tokens` and
+`thinking_tokens` end in a plural, which the name pattern does not match, and
+a case asserts they survive.
+
+| Case | Asserts |
+|---|---|
+| `400009` | A case whose every request failed attaches `exchanges` with its request, its attempts and a null response, whether its report is a skip or a failure |
+| `400010` | A credential-shaped field, an issued key inside a text, an environment credential's value and a URL's user and password are each replaced, and `max_tokens` and an ordinary prompt survive |
+
 ### 5.6 A run states which model it measured, in both artifacts
 
 Added 2026-10-29 at the project owner's instruction: "when regression job
@@ -4120,8 +4163,10 @@ Categories: **P** positive, **N** negative, **B** boundary.
 | `450012` | P | `failed_attempts_reach_both_artifacts_per_role_with_retries` (5.6.4) |
 | `450013` | N | `a_run_with_no_failed_attempt_publishes_zero_not_none` (5.6.4) |
 | `400008` | P | `the_exchange_report_carries_every_attempt` (5.5, tier2 7.15) |
+| `400009` | N | `a_case_whose_every_request_failed_attaches_its_exchanges` (5.5.1) |
+| `400010` | N | `a_credential_anywhere_in_an_exchange_is_redacted` (5.5.1) |
 
-**Inventory: 575 cases, 342 negative, 173 positive, 60 boundary.** A retired identifier is listed struck through rather than removed, with its date and the reason in its own row, so a reader of stored history can resolve it; the rows are not counted here, because a count restated apart from the rows went stale (it said eight on 2026-11-09, against 27 struck-through rows). The total covers both tables: the `UNI` cases in section 10 and the three `SYS` cases in section 11, as tier 2 carries its two tables under one figure.
+**Inventory: 577 cases, 344 negative, 173 positive, 60 boundary.** A retired identifier is listed struck through rather than removed, with its date and the reason in its own row, so a reader of stored history can resolve it; the rows are not counted here, because a count restated apart from the rows went stale (it said eight on 2026-11-09, against 27 struck-through rows). The total covers both tables: the `UNI` cases in section 10 and the three `SYS` cases in section 11, as tier 2 carries its two tables under one figure.
 
 **The code excerpt guards moved to `AP-Model-QC` on 2026-09-23.** They read files the case repository owns, so a harness check asserting against them was a cross-boundary dependency that only became visible when the boundary became real. `DESIGN.md` section 5.1 records what that cost to find.
 
@@ -5577,7 +5622,11 @@ assertions is a case whose green says less than it appears to.
 
 `python-dotenv` would be a runtime dependency for twenty lines of parsing, on a
 project whose dependency list argues for each entry individually. The loader
-lives in `cmn/config.py` beside the credential rules it belongs with.
+lives in `cmn/credential_file_loader.py`, with the CI markers and the orphan
+check. It sat in `cmn/config.py` until 2026-12-05, when that module reached the
+900-line point `code-style.md` section 5.1 treats as full; a consumer
+`conftest.py` importing `load_env_file` or `warn_orphan_credentials` from
+`cmn.config` imports them from `cmn.credential_file_loader` instead.
 #### 10.34.5 The file sits beside the roster, and the consumer looks there
 
 Added 2026-09-25, found while costing the first recording run.

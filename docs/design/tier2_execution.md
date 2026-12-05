@@ -2224,15 +2224,14 @@ timeout, no rerun. The timeout values are `tools/timeout_values.py`'s
 | 2 | A source is missing, holds nothing the tool reads, or could not be fetched |
 | 3 | Printed, with a credential-shaped value replaced |
 
-##### A case whose every dispatch failed leaves no exchange report
+##### A case whose every dispatch failed is read too
 
-**Found while designing this, and not closed here.** `cmn_verdict_and_cli.md`
-section 5.5 attaches `exchanges` to every case that dispatched anything, and
-`cmn.emission.publish_result` attaches it only where an observation holds a
-response. A case whose candidate failed on every observation therefore leaves
-no wire attempts in its artifacts, so neither this tool nor the timings file
-sees it. A judge failure is seen, its candidate having answered. Raised with
-the project owner as a fix of its own.
+**Found while designing this, and closed by `cmn_verdict_and_cli.md` section
+5.5.1.** `cmn.emission.publish_result` attached `exchanges` only where an
+observation held a response, so a case whose candidate failed on every
+observation left no wire attempts in its artifacts, and neither this tool nor
+the timings file saw it. It now attaches them wherever a request was sent, so
+`failures` lists such a case with its request and reproduction.
 
 Cases `460045` to `460055`. Requirement: `MQC_REQ_HAR_EXE_0165`.
 

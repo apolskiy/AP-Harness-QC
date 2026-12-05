@@ -3,7 +3,7 @@
 """Unit preconditions for where a credential comes from, and where it must never come from.
 
 Created: 2026-09-25
-Last updated: 2026-10-21
+Last updated: 2026-12-05
 
 The cases here check credential handling in ``cmn.config`` and the adapter
 registry. ``load_env_file`` loads a local ``.env`` without overwriting the
@@ -57,7 +57,7 @@ from typing import Final
 
 import pytest
 
-from cmn.config import (
+from cmn.credential_file_loader import (
     ENV_FILE,
     ci_markers,
     load_env_file,

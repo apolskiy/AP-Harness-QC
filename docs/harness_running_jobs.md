@@ -560,8 +560,9 @@ environment or shaped as an issued key is replaced with `[REDACTED]`, and the
 command exits 3: a key in an artifact is a defect to report, whatever else
 the output says.
 
-**A case whose every request failed is not in the reports yet**, so it does
-not appear here; the design records it as open.
+**A case whose every request failed is listed too**, with the request as it
+was sent, redacted, so it can be compared against the provider's current API
+reference.
 
 ---
 

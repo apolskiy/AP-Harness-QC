@@ -3,7 +3,7 @@
 """Unit preconditions for what a run may leave out, and what it may not skip.
 
 Created: 2026-10-08
-Last updated: 2026-11-11
+Last updated: 2026-12-05
 
 The cases here check ``cmn.environments``: that ``refuse_precondition_skips``
 fails a run in which a precondition skipped, that
@@ -49,7 +49,7 @@ from pathlib import Path
 
 import pytest
 
-from cmn.config import ci_markers
+from cmn.credential_file_loader import ci_markers
 
 from cmn.environments import (
     environment_marker,

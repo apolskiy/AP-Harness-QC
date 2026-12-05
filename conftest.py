@@ -3,7 +3,7 @@
 """The harness's pytest configuration, which wires the run's hooks and shared fixtures.
 
 Created: 2026-09-26
-Last updated: 2026-12-03
+Last updated: 2026-12-05
 
 This file contains the pytest hooks for this repository's suite, which declare
 the execution flags, record the invocation, label each case's Allure severity
@@ -60,7 +60,7 @@ from cmn.band_summary import Alarms, Heading, result_lines, skipped_cases_from
 from cmn.broken import broken_count, broken_detail_lines, mark_broken, refuse_broken
 from cmn.calibration_runs import deselect_unrequested_calibration
 from cmn.case_steps import begin_case_steps, record_assertion, record_call
-from cmn.config import load_env_file, warn_orphan_credentials
+from cmn.credential_file_loader import load_env_file, warn_orphan_credentials
 from cmn.emission import begin_case, publish_result
 from cmn.missing_artifact import label_missing_artifact_skip, refuse_missing_artifacts
 from cmn.mutation_guard import imported_harness_root, refuse_if_mutating

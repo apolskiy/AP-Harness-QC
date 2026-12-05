@@ -29,6 +29,34 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### A case whose every request failed attaches its exchanges, redacted wherever a secret sits, 2026-12-05
+
+**Why.** A case whose every candidate request failed, a 504 at the deadline
+or a 400 rejecting the request, published no exchange report, because the
+report was attached only where a response came back. With no response, the
+request as sent is what is compared against the provider's current API
+reference, so the case a reader most needed was the one missing. And the
+report's redaction matched exact field names only, so a field called
+`x_goog_api_key` or `authorization`, a key inside a longer text, or a user
+and password in a URL would have reached the artifact.
+
+**What changed.**
+- `cmn.emission.publish_result` attaches `exchanges` wherever an observation
+  sent a request, with the request, every HTTP attempt and a null response.
+- `cmn.config.redact` replaces a credential-shaped or identity field, an
+  issued key or an environment credential's value inside a text, and a URL's
+  user and password; `max_tokens` and the prompt survive.
+- The `.env` loader moved from `cmn/config.py` to
+  `cmn/credential_file_loader.py`, which `cmn/config.py` needed to stay under
+  900 lines. A `conftest.py` importing `load_env_file` or
+  `warn_orphan_credentials` from `cmn.config` imports them from
+  `cmn.credential_file_loader` instead.
+- `cmn_verdict_and_cli.md` section 5.5.1, requirement `MQC_REQ_HAR_CMN_0273`,
+  cases `400009` and `400010`; `tier2_execution.md` section 7.15.11 and
+  `harness_running_jobs.md` section 6.4 now list such a case.
+- README: 1276 instrument cases, from 1274, and 476 requirements traced, from
+  475.
+
 ### A run's durations, thinking tokens and failures are read by one command, 2026-12-05
 
 **Why.** Everything a slow or failed run is diagnosed from was recorded and

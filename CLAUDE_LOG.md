@@ -18097,3 +18097,45 @@ thinking tokens.
 **Verified.** Harness pylint over Gate 1's paths exit 0 at 10.00/10; harness
 unit exit 0, 1246 passed, 0 failed, 0 skipped. Case repository unit exit 0,
 346 passed, run against this harness checkout.
+
+## 2026-12-05: a case whose every request failed attaches its exchanges, and redaction covers every place a secret sits
+
+**What was wrong.** `cmn.emission.publish_result` attached `exchanges` only
+where an observation held a response, against `cmn_verdict_and_cli.md` section
+5.5's "every case that dispatched anything". A case whose every candidate
+request failed left its request and its attempts out of the artifact. Found
+designing the run diagnostics. The owner ruled it be fixed: "If there was no
+response problem could potentially be that api has changed, so we need to see
+what was sent to compare it to latest version of api, hiding keys, passwords,
+user names and secrets of course."
+
+**What changed.** The condition is now a dispatch: a request, a wire attempt
+or a response. `cmn.config.redact` was widened from exact field names to
+credential-shaped and identity field names, issued keys and environment
+credential values inside text, and a URL's user and password. Design section
+5.5.1, requirement `MQC_REQ_HAR_CMN_0273`, cases `400009` and `400010`.
+
+**`cmn/config.py` was split first.** It sat at 893 lines and the redaction
+would take it past the 900-line point. The owner: "might as well split, or you
+will have to split it in the middle of development and waste tokens." The
+`.env` loader, the CI markers and the orphan check moved to
+`cmn/credential_file_loader.py`, a name the owner chose so the file says what
+it holds. No compatibility wrappers were left in `cmn/config.py`, at the
+owner's instruction that two places for one loader is confusing; the case
+repository's `conftest.py` imports from the new module and moves with its
+harness pin. The owner restated that `.env` is never exposed to a repository:
+both `.gitignore` files exclude it and git tracks none.
+
+**Injection.** Both new cases failed before the fix: `400009` with no
+`exchanges` attached, `400010` with `x_goog_api_key`'s value in the report.
+`400010` then failed once on its step numbering, an action and its verify
+counting as one step.
+
+**Mutation audit.** `cmn/environments.py` is audited and its import line
+changed, so it was re-measured: control 1243 and 785 cases, declared at
+60aadcc4, 1 survivor, 0 undeclared. The first attempt refused, its control
+failing on README counts not yet updated.
+
+**Verified.** Harness pylint over Gate 1's paths exit 0 at 10.00/10; unit exit
+0, 1248 passed, 0 failed, 0 skipped. Case repository unit exit 0, 346 passed,
+against this checkout; its `conftest.py` pylint exit 0.

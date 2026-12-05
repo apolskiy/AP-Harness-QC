@@ -3,7 +3,7 @@
 """Unit preconditions for what a run publishes to Allure, and what a failing case attaches.
 
 Created: 2026-10-04
-Last updated: 2026-11-20
+Last updated: 2026-12-05
 
 The cases here check ``cmn.emission`` and ``cmn.reporting``: that a recorded
 observation publishes its fields, that a skipped case publishes and files
@@ -44,6 +44,8 @@ A failure here is **not a model finding**, so the module carries no priority mar
 #   112419  an_exchange_report_holds_each_observation_and_judge_prompt
 #   400008  the_exchange_report_carries_every_attempt
 #   112420  every_case_that_dispatched_attaches_its_exchanges
+#   400009  a_case_whose_every_request_failed_attaches_its_exchanges
+#   400010  a_credential_anywhere_in_an_exchange_is_redacted
 # ------------------------------------------------------------ end of cases
 
 import dataclasses
@@ -680,6 +682,85 @@ class TestMQCExchanges:
         )
         emission.publish_result(_Item("MQC_EVL_SEC_154100_x"), _Report(passed=False, skipped=True))
         assert not recorder.attachments, recorder.attachments
+
+    def MQC_CMN_UNI_400009_a_case_whose_every_request_failed_attaches_its_exchanges(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A case with no response attaches its request, its attempts and a null response.
+
+        Design: ``cmn_verdict_and_cli.md`` section 5.5.1.
+
+        Args:
+            monkeypatch (pytest.MonkeyPatch): Replaces the Allure module.
+
+        Returns:
+            None
+        """
+        for number, skipped in enumerate((True, False), start=1):
+            step(2 * number - 1, f"publish a case whose only request failed, skipped={skipped}")
+            failed = _Outcome(0, request={"prompt": "Summarise the ledger"})
+            failed.response = None
+            failed.taxonomy_code = "QC_HARNESS_GATEWAY_FAILURE"
+            failed.wire_attempts = (
+                _Attempt(504, "https://generativelanguage.googleapis.com/v1beta/x"),
+            )
+            recorder = _Recorder()
+            monkeypatch.setattr(emission, "reporter", recorder)
+            emission.begin_case()
+            emission.record_observation(
+                _observation(0, outcome="skip", taxonomy_code="QC_HARNESS_GATEWAY_FAILURE"),
+                failed,
+            )
+            emission.publish_result(
+                _Item("MQC_EVL_SEC_154100_x"), _Report(passed=False, skipped=skipped)
+            )
+            attached = dict(recorder.attachments)
+            assert "exchanges" in attached, recorder.attachments
+            entry = json.loads(attached["exchanges"])["exchanges"][0]
+            assert entry["request"] == {"prompt": "Summarise the ledger"} and (
+                entry["response"] is None
+                and entry["taxonomy_code"] == "QC_HARNESS_GATEWAY_FAILURE"
+                and [attempt["status"] for attempt in entry["wire_attempts"]] == [504]
+            ), entry
+
+    def MQC_CMN_UNI_400010_a_credential_anywhere_in_an_exchange_is_redacted(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Credential fields, keys inside text, environment secrets and URL logins are replaced.
+
+        Design: ``cmn_verdict_and_cli.md`` section 5.5.1.
+
+        Args:
+            monkeypatch (pytest.MonkeyPatch): Plants an environment credential.
+
+        Returns:
+            None
+        """
+        environment_secret = "planted-environment-secret-0123456789"
+        issued_key = "AIza" + "Q" * 35
+        monkeypatch.setenv("GEMINI_API_KEY", environment_secret)
+        request = {
+            "prompt": "Summarise the ledger",
+            "max_tokens": 512,
+            "x_goog_api_key": "anything-at-all",
+            "Authorization": "Basic dXNlcjpwYXNz",
+            "metadata": {"user_id": "a.person", "note": f"sent with {issued_key} attached"},
+            "echo": f"the key was {environment_secret}",
+            "endpoint": "https://a.person:hunter2-password@proxy.example/v1",
+        }
+        step(1, "build an exchange report from a request carrying every kind of secret")
+        report = json.dumps(exchange_report(
+            "MQC_EVL_SEC_154100_x", [_Outcome(0, request=request)], [None], [True]
+        ))
+        leaked = [secret for secret in ("anything-at-all", "dXNlcjpwYXNz", "a.person",
+                                        issued_key, environment_secret, "hunter2-password")
+                  if secret in report]
+        assert not leaked, f"{leaked} reached the exchange report"
+
+        step(2, "read the fields that are not credentials")
+        entry = json.loads(report)["exchanges"][0]["request"]
+        assert entry["prompt"] == "Summarise the ledger" and entry["max_tokens"] == 512, entry
+        assert entry["endpoint"] == "https://[REDACTED]@proxy.example/v1", entry
 
 
 def _environment() -> dict[str, str]:

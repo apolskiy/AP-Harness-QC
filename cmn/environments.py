@@ -3,7 +3,7 @@
 """Environment scopes, which deselect a case where what it needs is absent.
 
 Created: 2026-10-08
-Last updated: 2026-11-11
+Last updated: 2026-12-05
 
 This file contains ``mark_environment`` and ``environment_marker``, which a case uses
 to declare a scope; ``registered_environment_scopes``, ``scope_available``,
@@ -38,7 +38,7 @@ from typing import Any, Final, Optional
 
 import pytest
 
-from cmn.config import ci_markers
+from cmn.credential_file_loader import ci_markers
 from cmn.layers import layer_properties, registered_layers
 
 logger = logging.getLogger(__name__)
