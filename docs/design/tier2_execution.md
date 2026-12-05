@@ -2119,6 +2119,123 @@ comment, so a change to a timeout is a reviewed change to a tracked file.
 
 Cases `460040` to `460044`. Requirement: `MQC_REQ_HAR_EXE_0164`.
 
+#### 7.15.11 A run's durations, tokens and failures are read by one tool
+
+Added 2026-12-04 at the project owner's instruction: "we don't want people
+adopting the demo to do log parsing and troubleshooting by hand and we have
+no idea, if they use claude or some other ai or have token budgets."
+
+**What was missing.** The figures a slow or failed run is diagnosed from were
+all recorded and none was summarised: each recording holds the reply's
+duration and its thinking, input and output tokens, each exchange report holds
+every HTTP attempt with its status and the provider's error (sections 7.15.1
+and 7.15.6), and the timings file holds every attempt's duration (section
+7.15.8). Reading them meant opening JSON by hand or writing a script, which is
+what gemini-4-carbon's 504 "Deadline expired" replies of 2026-12-03 took.
+
+**So `execution/run_diagnostics_cli.py` reads them, with three modes**, and
+ships in the harness distribution, so whoever installs the harness runs
+`python -m execution.run_diagnostics_cli` with no checkout and no assistant.
+**It sits in `execution` and not in `tools`** because a consumer has a
+`tools` package of its own: run from the case repository's root,
+`python -m tools.<anything>` resolves there first and never reaches the
+harness's, which `cmn.junit_outcomes` already avoids by living in `cmn`.
+`roster_models` moved to `execution.request_timings` for the same reason, and
+`tools/extract_request_timings.py` imports it from there:
+
+| Mode | Prints |
+|---|---|
+| `summary` | Per role, engine and model: attempts, failed attempts, duration at p50, p90 and max over the successful ones, thinking tokens at p50, p90 and max where reported, failures by code, and the slowest cases |
+| `failures` | Every failed attempt: case, observation, role, engine, model, attempt, status, code, the provider's message, the time taken against the timeout the roster gives that role, an explanation, and a reproduction where the exchange holds the request |
+| `compare` | Against a baseline, per role and engine: the change in the duration and thinking-token figures, the models each side served, the cases whose slowest reply grew past a factor (`--slower-than`, 1.5 by default), and the cases failing now that did not before |
+
+**Where it reads from, one source per side:**
+
+| Flag | Reads | Gives |
+|---|---|---|
+| `--recordings <dir>` | Candidate recordings, the layout section 7.1 writes | One successful candidate attempt per observation, with its tokens. A judgement recording holds no duration, so the judge has none here |
+| `--recordings <path> --ref <revision>` | The same, as they stood at a git revision | Read through `git archive` into a temporary directory that is removed afterwards. **The working tree, the branch and any uncommitted change are not touched** |
+| `--reports <dir>` | Downloaded artifacts, any depth | Every candidate and judge attempt from each exchange report, with the candidate's tokens on the attempt that answered |
+| `--timings <file>` | A timings file, section 7.15.8 | Every attempt, with no tokens |
+| `--run-id <id>` | A CI run's artifacts, fetched with `gh run download` | As `--reports` |
+
+`compare` takes a second source the same way, each flag prefixed with
+`baseline`: `--baseline-recordings` with `--baseline-ref`,
+`--baseline-reports`, `--baseline-timings` and `--baseline-run-id`. **Its
+baseline defaults to the last run that passed**: given
+`--run-id`, the tool asks GitHub for the most recent run of the same workflow,
+created before it, whose conclusion was success, and `--baseline-run-id`
+names another. A local source has no workflow to ask about, so it needs a
+baseline named.
+
+**GitHub is reached through `gh` and the reader's own login only.** The tool
+reads no provider key and no `.env` file; fetching a run needs nothing a
+candidate or judge request needs. A `gh` call that fails is refused with
+`QC_HARNESS_DEPENDENCY_UNMET` and exit 2, and the retry of an environmental
+GitHub failure follows whatever the scheduled workflows adopt for theirs.
+
+##### An explanation names a timeout, because the code alone does not
+
+| The attempt | Code | Explanation |
+|---|---|---|
+| Status 504 whose body or message says the deadline expired | `QC_HARNESS_GATEWAY_FAILURE` | `TIMEOUT REACHED: the provider ended the request at the deadline sent with it` |
+| A transport error whose class names a timeout | `QC_HARNESS_CANDIDATE_TIMEOUT`, or `QC_HARNESS_JUDGE_TIMEOUT` for the judge | `TIMEOUT REACHED: the client stopped waiting` |
+| Any other status | The shared status table's code (section 8.5.6) | None |
+
+**The time taken is printed against the roster's timeout for that role**
+(section 7.15.9), so `elapsed 600.4 s of 600 s` reads as the limit and
+`elapsed 3.1 s of 600 s` as something else. gemini sends our timeout to the
+server as its deadline, which is why a deadline 504 arrives at the timeout
+rather than our client raising first.
+
+##### A reproduction is the one tickets already use
+
+**`failures` prints, for a failed candidate attempt whose exchange holds the
+request, the request and its reproduction** from
+`execution.adapters.registry.reproduction_snippet`, with the `curl` for bash
+and PowerShell from `reproduction_curl` where the engine's recording is the
+wire body. Each carries `<key>` where the reader pastes their own, which is
+what a ticket's reproduction already does (`consumer_ci.md` section 9.5.3.1).
+**A judge attempt has none**: the report holds the judge's prompt and not the
+SDK arguments it was sent with, and a reproduction that does not reproduce is
+worse than none.
+
+##### Nothing that reads as a credential is printed
+
+**Every line is screened before it is written**: a value equal to a
+credential-shaped environment variable's (section 7.15.5, by value) and any
+token opening with an issued key's prefix (`cmn.credentials`) is replaced with
+`[REDACTED]`, and the run exits 3 naming how many were replaced and never the
+value. **Exit 3 because a key in an artifact is itself a defect**: the
+capture redacts at the transport, so a key reaching a report means a path the
+capture does not govern.
+
+##### What it prints, and what it does not decide
+
+**Text by default, and `--format json` for the same figures as one JSON
+document**, so a script or whichever assistant a reader uses reads a summary
+instead of the artifacts. **It reports and decides nothing**: no verdict, no
+timeout, no rerun. The timeout values are `tools/timeout_values.py`'s
+(section 7.15.10).
+
+| Exit | Means |
+|---|---|
+| 0 | Printed |
+| 2 | A source is missing, holds nothing the tool reads, or could not be fetched |
+| 3 | Printed, with a credential-shaped value replaced |
+
+##### A case whose every dispatch failed leaves no exchange report
+
+**Found while designing this, and not closed here.** `cmn_verdict_and_cli.md`
+section 5.5 attaches `exchanges` to every case that dispatched anything, and
+`cmn.emission.publish_result` attaches it only where an observation holds a
+response. A case whose candidate failed on every observation therefore leaves
+no wire attempts in its artifacts, so neither this tool nor the timings file
+sees it. A judge failure is seen, its candidate having answered. Raised with
+the project owner as a fix of its own.
+
+Cases `460045` to `460055`. Requirement: `MQC_REQ_HAR_EXE_0165`.
+
 ## 8. Rate Limiting
 
 The objective is evaluation, never load-testing a provider. On a free tier, pacing decides whether a run completes at all (A7.3).
@@ -3358,6 +3475,17 @@ the twenty-first check and any fifth engine are in the partition
 | `460042` | P | `a_value_comes_from_the_model_then_engine_then_default` (7.15.10) |
 | `460043` | N | `the_tool_refuses_a_directory_with_no_timings` (7.15.10) |
 | `460044` | P | `the_tool_prints_each_engine_with_its_two_values` (7.15.10) |
+| `460045` | P | `a_recordings_directory_gives_one_attempt_per_observation` (7.15.11) |
+| `460046` | P | `the_answering_attempt_of_a_report_carries_the_tokens` (7.15.11) |
+| `460047` | P | `the_summary_gives_failures_and_percentiles_per_group` (7.15.11) |
+| `460048` | P | `deadline_504_and_client_timeout_read_as_timeout_reached` (7.15.11) |
+| `460049` | P | `a_failed_candidate_attempt_is_reproduced_a_judge_one_not` (7.15.11) |
+| `460050` | P | `compare_gives_deltas_models_slowed_and_new_failures` (7.15.11) |
+| `460051` | B | `the_baseline_is_the_last_successful_run_before_the_target` (7.15.11) |
+| `460052` | P | `a_ref_is_read_from_git_and_the_working_tree_is_untouched` (7.15.11) |
+| `460053` | N | `a_credential_shaped_value_is_redacted_and_exits_3` (7.15.11) |
+| `460054` | N | `a_missing_or_empty_source_and_a_failed_fetch_exit_2` (7.15.11) |
+| `460055` | P | `json_carries_the_figures_the_text_prints` (7.15.11) |
 
 #### 10.1.0 The twenty-first conformance check, and why it is not in `1138xx`
 
@@ -3457,7 +3585,7 @@ nothing. Each case leaves exactly one mechanism able to catch it.
 
 Its failure means the canonical shape does not hold across adapters, so every downstream evaluator result would be comparing responses that were never made comparable. Dependents do not execute.
 
-**Inventory: 302 cases, 140 negative, 144 positive, 18 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
+**Inventory: 313 cases, 142 negative, 152 positive, 19 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
 
 ## 11. Traceability
 

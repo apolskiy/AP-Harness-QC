@@ -3,7 +3,7 @@
 """Flag checks: whether a flag a document tells a reader to type is declared.
 
 Created: 2026-10-22
-Last updated: 2026-11-02
+Last updated: 2026-12-05
 
 This file contains ``declared_flags``, every flag a repository's own scripts
 declare to argparse or to pytest, read from their syntax trees;
@@ -91,6 +91,10 @@ FOREIGN_FLAGS: Final[dict[str, str]] = {
     # packages, so a flag on a harness module a consumer's runbook documents
     # resolves here and nowhere else without this entry.
     "--role": "AP-Harness-QC, execution/adapters/registry.py",
+    "--run-id": "AP-Harness-QC, execution/run_diagnostics_cli.py",
+    "--recordings": "AP-Harness-QC, execution/run_diagnostics_cli.py",
+    "--baseline-recordings": "AP-Harness-QC, execution/run_diagnostics_cli.py",
+    "--baseline-ref": "AP-Harness-QC, execution/run_diagnostics_cli.py",
 }
 
 # FLAGS OF OURS THAT WERE RETIRED. A retired flag stays resolvable rather than

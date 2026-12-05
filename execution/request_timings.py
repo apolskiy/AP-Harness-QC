@@ -3,13 +3,14 @@
 """How long each live request took, one record per HTTP attempt, kept as a committed file.
 
 Created: 2026-12-03
-Last updated: 2026-12-03
+Last updated: 2026-12-05
 
 This file contains ``RunContext``, the run a set of records belongs to;
 ``RequestTiming``, one HTTP attempt's role, engine, model, status and elapsed
 time; ``ENGINE_HOSTS``, the API host each engine's SDK sends to;
 ``timings_from_report``, which reads the records out of one exchange report;
-and ``write_timings`` and ``read_timings``, which keep them as JSON lines.
+``write_timings`` and ``read_timings``, which keep them as JSON lines; and
+``roster_models``, which answers the model an engine was asked for in a role.
 
 **Every live request already records its elapsed time** on its wire attempt
 (``tier2_execution.md`` section 7.15.1), inside report artifacts that expire.
@@ -25,9 +26,11 @@ from pathlib import Path
 from typing import Any, Callable, Final, Iterable, Optional
 from urllib.parse import urlsplit
 
+from cmn.config import load_engines, load_judge_engine, load_judge_model
+
 __all__ = (
     "CANDIDATE", "ENGINE_HOSTS", "JUDGE", "RequestTiming", "RunContext",
-    "read_timings", "timings_from_report", "write_timings",
+    "read_timings", "roster_models", "timings_from_report", "write_timings",
 )
 
 CANDIDATE: Final[str] = "candidate"
@@ -107,6 +110,30 @@ class RequestTiming:
         """
         return (self.case_id, self.observation_index, self.role, self.attempt_index,
                 self.responded_at, self.elapsed_ms)
+
+
+def roster_models(roster: Path) -> Callable[[str, str], str]:
+    """Return the model each engine was asked for in each role, per the roster.
+
+    Args:
+        roster (Path): The engines file.
+
+    Returns:
+        Callable[[str, str], str]: Engine and role to the model; the judge
+        engine's judge model in the judge role, the engine's own otherwise,
+        and empty for an engine the roster does not name.
+    """
+    engines = load_engines(roster)
+    judge_engine = load_judge_engine(roster)
+    judge_model = load_judge_model(roster, engines)
+
+    def model_for(engine: str, role: str) -> str:
+        if role == JUDGE and engine == judge_engine:
+            return judge_model
+        entry = engines.get(engine)
+        return entry.model if entry is not None else ""
+
+    return model_for
 
 
 def _engine_of(url: str) -> str:

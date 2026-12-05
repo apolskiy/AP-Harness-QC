@@ -3,10 +3,11 @@
 """Writes one run's request timings, read out of its report artifacts, to a committed file.
 
 Created: 2026-12-03
-Last updated: 2026-12-03
+Last updated: 2026-12-05
 
-This file contains ``roster_models``, which answers the model an engine was
-asked for in a role from the roster; ``extract``, which reads every exchange
+This file contains ``roster_models``, re-exported from
+``execution.request_timings``, which answers the model an engine was asked
+for in a role from the roster; ``extract``, which reads every exchange
 report under a directory into ``execution.request_timings`` records; and
 ``main``, the command line, which writes them to one JSON-lines file.
 
@@ -31,38 +32,14 @@ import sys
 from pathlib import Path
 from typing import Callable, Optional
 
-from cmn.config import load_engines, load_judge_engine, load_judge_model, packaged_roster_path
+from cmn.config import packaged_roster_path
 from execution.request_timings import (
-    JUDGE, RequestTiming, RunContext, timings_from_report, write_timings,
+    RequestTiming, RunContext, roster_models, timings_from_report, write_timings,
 )
 
 __all__ = ("extract", "main", "roster_models")
 
 _LOG = logging.getLogger(__name__)
-
-
-def roster_models(roster: Path) -> Callable[[str, str], str]:
-    """Return the model each engine was asked for in each role, per the roster.
-
-    Args:
-        roster (Path): The engines file.
-
-    Returns:
-        Callable[[str, str], str]: Engine and role to the model; the judge
-        engine's judge model in the judge role, the engine's own otherwise,
-        and empty for an engine the roster does not name.
-    """
-    engines = load_engines(roster)
-    judge_engine = load_judge_engine(roster)
-    judge_model = load_judge_model(roster, engines)
-
-    def model_for(engine: str, role: str) -> str:
-        if role == JUDGE and engine == judge_engine:
-            return judge_model
-        entry = engines.get(engine)
-        return entry.model if entry is not None else ""
-
-    return model_for
 
 
 def extract(

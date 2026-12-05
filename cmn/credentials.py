@@ -3,12 +3,13 @@
 """Credential recognition, by the name of a field and by the value in it.
 
 Created: 2026-10-12
-Last updated: 2026-10-21
+Last updated: 2026-12-05
 
 This file contains ``FORBIDDEN_KEYS``, the exact field names refused in a
 configuration file; ``credential_shaped_name``, which reports a field name that
-reads as a credential; and ``credential_shaped_value``, which reports a value
-carrying a credential's issued prefix.
+reads as a credential; ``credential_shaped_value``, which reports a value
+carrying a credential's issued prefix; and ``credential_value_pattern``, which
+finds such a value inside a longer text.
 
 ``cmn.config`` refuses a credential-shaped key when it loads a file, and
 ``execution/replay.py`` reports every credential-shaped field or value in a
@@ -79,3 +80,17 @@ def credential_shaped_value(value: Any) -> bool:
     if not isinstance(value, str):
         return False
     return any(value.startswith(prefix) for prefix in _CREDENTIAL_VALUE_PREFIXES)
+
+
+def credential_value_pattern() -> re.Pattern:
+    """Return a pattern finding an issued credential anywhere inside a text.
+
+    The prefixes are the ones :func:`credential_shaped_value` reads, each
+    followed by at least sixteen key characters and preceded by none, so
+    ``risk-assessment`` and ``Bearer <key>`` are not matched.
+
+    Returns:
+        re.Pattern: The compiled pattern.
+    """
+    prefixes = "|".join(re.escape(prefix) for prefix in _CREDENTIAL_VALUE_PREFIXES)
+    return re.compile(rf"(?<![A-Za-z0-9_\-])(?:{prefixes})[A-Za-z0-9._\-]{{16,}}")

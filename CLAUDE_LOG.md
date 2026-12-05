@@ -18045,3 +18045,55 @@ harness reports it as `QC_HARNESS_GATEWAY_FAILURE`; regression run
 
 **The values**, `tools/timeout_values.py` over 47 runs: gemini 780 s as
 candidate and 600 s as judge. claude, grok and openai are unchanged.
+
+## 2026-12-05: a run's durations, thinking tokens and failures are read by one command
+
+**What was missing.** gemini-4-carbon's judgements of 2026-12-03 ended in 504
+"Deadline expired" at the 600 s deadline, and the figures that explain it were
+all recorded: each recording's duration and thinking tokens, each exchange
+report's HTTP attempts and provider error. Nothing summarised them, so the
+diagnosis was JSON read by hand. The owner ruled that a shipped tool replaces
+that: "we don't want people adopting the demo to do log parsing and
+troubleshooting by hand and we have no idea, if they use claude or some other
+ai or have token budgets."
+
+**The owner's rulings, 2026-12-04.** One tool with three modes, summary,
+failures and compare; the baseline defaults to the last successful run of the
+same workflow; it fetches a run with `gh`; `--ref` reads recordings at a
+revision without touching the working tree; a failed candidate request reuses
+the ticket reproduction; the timings records stay as they are. gemini is
+tested at its default thinking, the judge too (`consumer_ci.md` section 4.25
+in the case repository).
+
+**What changed.** `execution/run_diagnostics.py` holds the readings and
+`execution/run_diagnostics_cli.py` the command line, design `tier2_execution.md`
+section 7.15.11, requirement `MQC_REQ_HAR_EXE_0165`, cases `460045` to
+`460055`, runbook section 6.4.
+
+**It was first written as `tools/run_diagnostics.py` and moved.** Run from the
+case repository's root, `python -m tools.run_diagnostics` failed with "No module
+named tools.run_diagnostics": that repository's own `tools` package is found
+first. So the command line sits in `execution`, as `cmn.junit_outcomes` sits in
+`cmn`, and `roster_models` moved to `execution.request_timings` with it.
+
+**Found and not fixed here.** `cmn_verdict_and_cli.md` section 5.5 attaches
+`exchanges` to every case that dispatched anything; `cmn.emission.publish_result`
+attaches it only where an observation holds a response. A case whose every
+candidate request failed leaves no wire attempts in its artifacts, so neither
+this tool nor the timings file sees it. Raised with the owner as its own fix.
+
+**Injection.** A deadline 504 left unexplained failed `460048`; the issued-key
+pattern removed from the screen failed `460053`. Moving the tokens to the
+first answering attempt was not caught, and is equivalent: an exchange has at
+most one 2xx attempt.
+
+**First measurement, gemini recordings.** argon at `ac38430e`, 270 replies:
+p50 5.5 s, max 39.9 s, thinking p90 60, max 1253. carbon now, 288 replies:
+p50 9.0 s, p90 30.2 s, max 383.5 s, thinking p90 1063, max 27909. 58 cases
+slowed past 1.5 times. The three slowest are `mat_open_enumeration`'s three
+observations, 129 s to 384 s; `tul_invokes_required` took 82.6 s with 18
+thinking tokens.
+
+**Verified.** Harness pylint over Gate 1's paths exit 0 at 10.00/10; harness
+unit exit 0, 1246 passed, 0 failed, 0 skipped. Case repository unit exit 0,
+346 passed, run against this harness checkout.

@@ -29,6 +29,38 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### A run's durations, thinking tokens and failures are read by one command, 2026-12-05
+
+**Why.** Everything a slow or failed run is diagnosed from was recorded and
+nothing summarised it: the recordings hold each reply's duration and tokens,
+the exchange reports hold every HTTP attempt and the provider's error. Reading
+gemini-4-carbon's 504 "Deadline expired" judgements meant opening JSON by hand,
+which an adopter of the harness, with any assistant or none, should not have
+to do.
+
+**What changed.**
+- `execution/run_diagnostics_cli.py`, run as
+  `python -m execution.run_diagnostics_cli`, with `summary`, `failures` and
+  `compare`, reading recordings (at a git revision with `--ref`), downloaded
+  reports, a timings file or a CI run fetched with `gh`. `compare` defaults
+  to the last successful run of the same workflow. A failed attempt prints
+  its code, the time taken against the roster timeout, `TIMEOUT REACHED` for
+  a deadline 504 or a client timeout, and the ticket reproduction of a
+  failed candidate request. Output is text or JSON; a credential-shaped value
+  is replaced and exits 3.
+- `execution/run_diagnostics.py`, the readings; `roster_models` moved from
+  `tools/extract_request_timings.py` to `execution/request_timings.py`, which
+  the tool re-exports. The command line sits in `execution` because a case
+  repository's own `tools` package shadows the harness's.
+- `cmn.credentials.credential_value_pattern` finds an issued key inside a
+  text. `cmn.flag_citations` names the four flags the case repository's
+  runbook uses as the harness's.
+- `docs/design/tier2_execution.md` section 7.15.11, requirement
+  `MQC_REQ_HAR_EXE_0165`, cases `460045` to `460055`;
+  `docs/harness_running_jobs.md` section 6.4.
+- README: 1274 instrument cases, from 1263, and 475 requirements traced, from
+  474.
+
 ### gemini's timeouts are reset from carbon's own judgements, 2026-12-03
 
 **Why.** gemini's judge timeout was 300 s, taken from argon's slowest

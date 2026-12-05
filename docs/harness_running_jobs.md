@@ -494,6 +494,75 @@ is a **version change**, so pin the replacement rather than reaching for a
 stays interpretable, and an alias moving under a recorded baseline defeats
 that.
 
+### 6.4 A slow or failed run, read with one command
+
+`execution/run_diagnostics_cli.py` reads what a run recorded and prints it, so nobody
+opens report JSON by hand. It ships with the harness, so it runs wherever the
+harness is installed, and it needs no provider key and no assistant. Design:
+`tier2_execution.md` section 7.15.11.
+
+| You want to know | Run |
+|---|---|
+| How a CI run went, per engine and role | `python -m execution.run_diagnostics_cli summary --run-id 47345999012` |
+| Why each failed request failed | `python -m execution.run_diagnostics_cli failures --run-id 47345999012` |
+| What changed since the last run that passed | `python -m execution.run_diagnostics_cli compare --run-id 47345999012` |
+| The same, on artifacts you already downloaded | `--reports results/` in place of `--run-id` |
+| How long recorded replies took, and how much they thought | `summary --recordings <replay directory>` |
+| The same, as the recordings stood at a commit | `summary --recordings <replay directory> --ref <commit>` |
+
+**Fetching a run uses `gh` and your own GitHub login.** `--repo owner/name`
+names the repository when you are not inside a checkout of it. A `gh`
+failure exits 2 with `QC_HARNESS_DEPENDENCY_UNMET` and what GitHub said; it
+is GitHub's answer and says nothing about the run.
+
+**`compare` with `--run-id` and no baseline compares with the last run of the
+same workflow that passed** and says which run it picked. Name another with
+`--baseline-run-id`, or a local one with `--baseline-reports`,
+`--baseline-timings` or `--baseline-recordings` with `--baseline-ref`. A
+case whose slowest reply grew past 1.5 times is listed as slowed;
+`--slower-than` changes the factor.
+
+**`--ref` reads a commit without checking it out.** The recordings are
+extracted to a temporary directory and removed, so your branch and any
+uncommitted change are untouched.
+
+#### Reading `failures`
+
+Each failed attempt prints its case, observation, role, engine, model,
+attempt, code and status, the provider's message, and the time it took
+against the timeout the roster gives that role:
+
+```
+MQC_EVL_EVAL_134500_case observation 0 judge gemini gemini-4-carbon attempt 0: QC_HARNESS_GATEWAY_FAILURE, status 504
+  elapsed 600.4 s of 600.0 s timeout
+  TIMEOUT REACHED: the provider ended the request at the deadline sent with it
+  provider: {"error": {"code": 504, "message": "Deadline expired before operation could complete."}}
+```
+
+| You see | It means | Look at |
+|---|---|---|
+| `TIMEOUT REACHED: the provider ended the request at the deadline sent with it` | gemini stopped at the deadline the harness sent, which is the roster's timeout. The model was still working | `summary` for that model's thinking tokens and durations; the slowest cases are where the time went |
+| `TIMEOUT REACHED: the client stopped waiting` | The harness's own client gave up at the roster's timeout | The same; `compare` says whether the model got slower |
+| Elapsed far below the timeout, with a 5xx | The provider or a gateway failed fast | Section 6.1; the provider's message and request identifier |
+| A `429` | Section 6.2 | The provider's message |
+
+**A failed candidate request is printed with a reproduction**: the request,
+a Python call through the vendor's SDK, and a `curl` for bash and PowerShell
+where the engine's recording is the wire body. Each carries `<key>` where you
+paste your own. A judge request has none, the report holding only its prompt.
+
+**`--format json` prints the same figures as one JSON document**, for a
+script or whichever assistant you use. `--engine` and `--role` narrow any
+mode to one engine or role.
+
+**A key is never printed.** A value matching a credential variable in your
+environment or shaped as an issued key is replaced with `[REDACTED]`, and the
+command exits 3: a key in an artifact is a defect to report, whatever else
+the output says.
+
+**A case whose every request failed is not in the reports yet**, so it does
+not appear here; the design records it as open.
+
 ---
 
 ## 7. Running It Locally
