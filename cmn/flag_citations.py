@@ -78,6 +78,7 @@ FOREIGN_FLAGS: Final[dict[str, str]] = {
     "--no-deps": "pip",
     "--clean": "allure generate",
     "--dir": "the GitHub CLI, gh run download",
+    "--env": "the GitHub CLI, gh secret set",
     "--field": "the GitHub CLI, gh workflow run",
     "--limit": "the GitHub CLI, gh run list",
     "--name": "the GitHub CLI, gh run download",

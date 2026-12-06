@@ -18139,3 +18139,33 @@ failing on README counts not yet updated.
 **Verified.** Harness pylint over Gate 1's paths exit 0 at 10.00/10; unit exit
 0, 1248 passed, 0 failed, 0 skipped. Case repository unit exit 0, 346 passed,
 against this checkout; its `conftest.py` pylint exit 0.
+
+## 2026-12-05: the runbook says where keys come from, in CI and on a local machine
+
+**What was missing.** No runbook said how a live run gets its keys from each
+place it can run. The owner asked for "separate instructions on how to run this
+from repo and from cli on a local machine", and restated that `.env` is never
+exposed to a repository.
+
+**What changed.** `harness_running_jobs.md` section 7.2: a table setting the
+GitHub Environment `live` against a local `.env` or exported variables, then
+7.2.1 for GitHub Actions (`gh secret set --env live`, which prompts for the
+value) and 7.2.2 for a local machine (copy `.env.example`, or export, in bash
+and PowerShell). It states that `.env` is never read under CI, that an
+exported variable wins over the file, and that only names are logged.
+
+**`--env` declared as the GitHub CLI's.** `MQC_CMN_UNI_400002` failed on the
+new command, `--env` being declared by nothing, so `cmn/flag_citations.py`
+lists it in `FOREIGN_FLAGS`. The case repository's runbook uses it too and
+needs this commit.
+
+**Regress after gate run 47582934650 failed**, on `367ba57`, with
+`ImportError: cannot import name 'load_env_file' from 'cmn.config'`. The
+consumer job checked out case repository main at `a8853b35`, the commit
+before the conftest import change, which arrived about two seconds later. A
+rerun of the failed job picks it up. This is the ordering the branch-first
+design avoids.
+
+**Verified.** pylint over Gate 1's paths exit 0 at 10.00/10; unit exit 0,
+1248 passed, 0 failed, 0 skipped. Case repository unit exit 0, 346 passed,
+against this checkout.

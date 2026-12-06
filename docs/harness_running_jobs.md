@@ -629,6 +629,84 @@ hundred and ninety-nine (`cmn_verdict_and_cli.md` section 7.8.3).
 are documented in `AP-Model-QC` `docs/model_running_jobs.md` section 8.1.1:
 `--priority`, `--family`, `--requirement` and `--tag`.
 
+### 7.2 Where the keys come from: in CI, and on your own machine
+
+**Most of this runbook needs no key.** pylint, `pytest -m unit`, a replay run
+and `execution.run_diagnostics_cli` read no provider key. A key is needed only
+for a live run, one dispatching to an engine or a judge. The keys arrive from
+one of two places, depending on where the run happens, and **`.env` is never
+in a repository**: both `.gitignore` files exclude it and git tracks none.
+
+| | A run in GitHub Actions | A run on your own machine |
+|---|---|---|
+| Where the keys live | The GitHub Environment named `live`, set under Settings, Environments | A `.env` file you create in the repository root, or variables exported in your shell |
+| Who can read them | Only a job naming that environment | Your shell and the processes it starts |
+| `.env` | **Never read.** `CI` or `GITHUB_ACTIONS` being set turns the loader off | Read once, at configuration, before any case |
+| A key set in both places | Not possible | **The exported variable wins.** The file never overwrites one |
+| Committed | Never | Never |
+
+Design: `cmn_verdict_and_cli.md` section 10.34.
+
+#### 7.2.1 From the repository, in GitHub Actions
+
+Keys go in the `live` environment, one secret per variable named in
+`.env.example`: `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`,
+`XAI_API_KEY`. In this repository `debug-failures-on-demand.yml` and
+`diagnose-on-demand.yml` name it; `gate-on-change.yml` names no credential
+environment and references no secret, being the workflow a pull request
+triggers.
+
+```
+gh secret set GEMINI_API_KEY --env live
+gh workflow run diagnose-on-demand.yml --ref main --field mode=replay
+gh run watch
+```
+
+**`gh secret set` reads the value from its prompt**, so it never sits in
+your shell history or in a file. Run it inside the checkout, where `gh` knows
+the repository. The run diagnostics command needs no key at
+all, only your GitHub login:
+
+```
+python -m execution.run_diagnostics_cli summary --run-id 47345999012
+```
+
+#### 7.2.2 From the command line, on your own machine
+
+Copy `.env.example` to `.env` in the repository root and fill in the keys for
+the engines you will run live.
+
+```
+cp .env.example .env                 # bash
+Copy-Item .env.example .env          # PowerShell
+```
+
+Then run as you would anywhere else; the file is read at configuration:
+
+```
+pytest --tests 112399
+pytest -m system --mode replay
+python -m execution.run_diagnostics_cli failures --reports results/
+```
+
+**Or export the variable for the session instead**, which leaves no file at
+all:
+
+```
+export GEMINI_API_KEY=<key>          # bash
+$env:GEMINI_API_KEY = "<key>"        # PowerShell
+```
+
+**What the log says, and what it never says.** A loaded file logs the names it
+supplied, never a value. A line that is not `NAME=VALUE` is skipped with its
+line number and a warning, never its text. A credential-shaped name no engine
+reads, a typo such as `GEMNI_API_KEY`, is reported by name so a key that did
+not load is found before an authentication failure far away.
+
+**Never copy `.env` anywhere tracked**, into a fixture, a design document or
+`CLAUDE_LOG.md`. A key in a published artifact makes
+`execution.run_diagnostics_cli` exit 3 (section 6.4).
+
 
 ## 8. Connections, And When To Hold One Open
 
