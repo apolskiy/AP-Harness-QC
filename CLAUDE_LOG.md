@@ -18169,3 +18169,58 @@ design avoids.
 **Verified.** pylint over Gate 1's paths exit 0 at 10.00/10; unit exit 0,
 1248 passed, 0 failed, 0 skipped. Case repository unit exit 0, 346 passed,
 against this checkout.
+
+## 2026-12-05: the SDK retries what it can, and the harness retries a 504 once with a longer deadline
+
+**What was wrong.** A) The harness retried `RATE_LIMIT`, `CANDIDATE_TIMEOUT`,
+`PROVIDER_UNAVAILABLE` and `GATEWAY_FAILURE` up to three times at the roster
+timeout, each attempt wrapping the SDK's own two retries, so one case could
+send nine requests; a `502` and a `504` were treated alike. B) The loop keyed
+on the taxonomy code, which `502` and `504` share, and never changed the
+deadline.
+
+**The rulings.** C(b): "only 504 gets the rule. Reason. 504 is a well defined
+error. Other engine timeouts can happen for various reasons not necessarily
+engines fault. Could be our own or github network outage." D: "we want as
+much as possible in SDK and api. for 504 we are forced to do this in
+harness". E: keep the SDK retries as they are. Then: "if sdk is three times.
+let's keep it to sdk and that's it... There is absolutely no need for wasting
+tokens 9 times". F(b): six attempts, three cases, as originally ruled. G(a):
+"ends the job on first used-up daily quota. There is no point in spending
+tokens on requests."
+
+**What changed.**
+- `execution/gateway_timeout_retry.py`, new: `send_once_more_on_504`, which
+  the candidate dispatcher and the judge channel both send through,
+  `GatewayTimeoutCount`, `end_job_at_six`, `http_status` and the constants.
+- `execution/dispatch.py`: the loop, `_RETRYABLE_CODES`' use for retry,
+  `max_attempts` and `backoff_sec` retired; `DispatchPlan.gateway_retry_step_sec`;
+  `DispatchSession.gateway_timeouts`; `DispatchOutcome.period_exhausted`,
+  which ends the job in `note_outcome`.
+- `execution/judge_channel.py`: the 504 retry and its own count;
+  `JudgementPlan.gateway_retry_step_sec`.
+- `execution/adapters/gemini.py`: `HttpRetryOptions(attempts=3,
+  http_status_codes=[429, 500, 503])`. `base.py`: `set_timeout_ms`.
+- `execution/wire.py`: `WireAttempt.timeout_ms` from httpx's `timeout`
+  extension; `rate_limited`, the 429 count a case reports.
+- `cmn/options.py`: `--gateway-timeout-retry-sec`, declared consumer-owned in
+  `config/flag_coverage.yaml`, since the case repository builds the plans.
+- Cases 113229 to 113239, 113042 to 113044, 113315, 113316 and 460056 added;
+  113119, 113202, 113215 and 113216 retired; 113205 and 113214 rewritten;
+  `max_attempts` lines removed from the breaker cases.
+
+**Written failing first.** Before the code, 18 of the changed modules' cases
+failed and 52 passed, each failure naming the missing behaviour.
+
+**Digressions the user spotted, and the fix.** The change pushed
+`dispatch.py` to 977 lines and `base.py` to 921, and I asked whether to split
+or declare them. The owner: "why is this even a question. rules state new
+module." `code-style.md` section 5.1 decides it, so the subject moved to
+`execution/gateway_timeout_retry.py`, which also removed the retry loop I had
+written twice; `dispatch.py` is 899 lines and `base.py` 899.
+
+**Still to do.** The case repository's `tests/cases/graded_support.py` passes
+the flag's value into `DispatchPlan` and `JudgementPlan`, with a case.
+
+**Verified.** pylint over Gate 1's paths exit 0 at 10.00/10; unit and system
+exit 0, 1285 passed, 0 failed, 0 skipped.

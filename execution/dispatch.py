@@ -3,7 +3,7 @@
 """Sends one case to one engine, live or from a recorded fixture, and returns what came back.
 
 Created: 2026-09-26
-Last updated: 2026-12-03
+Last updated: 2026-12-06
 
 This file contains ``dispatch_case``, which composes the request for a case,
 replays the recorded observation or issues the request live, and returns a
@@ -24,13 +24,14 @@ its harness code, and a tripped breaker aborts the run.
 Specified by ``docs/design/tier2_execution.md`` sections 3.2, 8, 8.1, 8.2
 and 8.3.
 
-**One request per case. No loop, no agentic cycle, no tool execution** (A9). A
-retry after a rate limit is the same request issued again, not a second turn,
-and ``attempts`` records that it happened.
+**One request per case. No loop, no agentic cycle, no tool execution** (A9).
+The SDK retries a failure inside the one attempt; the harness sends a request
+a second time only where it was answered 504, with a longer timeout, and
+``attempts`` records that it happened (section 8.5.8).
 
 **The objective is evaluation, never load-testing a provider.** On a free tier
-pacing decides whether a run completes at all (A7.3), which is why spacing,
-bounded backoff and the circuit breaker live here rather than in each adapter.
+pacing decides whether a run completes at all (A7.3), which is why spacing and
+the circuit breaker live here rather than in each adapter.
 
 **Replay applies no spacing and consumes no quota**, which is why the
 deterministic gates run identically on a pull request and on a schedule.
@@ -55,18 +56,22 @@ from execution.replay import (
     load_fixture,
     record_fixture,
 )
+from execution.gateway_timeout_retry import (
+    DEFAULT_GATEWAY_RETRY_STEP_SEC,
+    GatewayTimeoutCount,
+    end_job_at_six,
+    send_once_more_on_504,
+)
 from execution.job_end import SAME_CODE_THRESHOLD, JobState, failure_detail
 from execution.run_spend import RunSpend
-from execution.wire import WireAttempt
+from execution.wire import WireAttempt, rate_limited
 
 logger = logging.getLogger(__name__)
 
-# Exactly the codes design section 8 names as retryable. A retry against
-# anything else spends quota to receive the same answer.
-#
-# THE THIRD ARRIVED FROM A LIVE RUN. A provider reporting itself busy is a
-# condition where the same request later plausibly succeeds, which is the only
-# thing that makes a retry worth its quota (section 8.5).
+# THE CODES WHERE THE SAME REQUEST LATER PLAUSIBLY SUCCEEDS. The SDK retries
+# them and the harness does not (design section 8.5.8); the judge channel reads
+# the set to count such a failure toward its stop rather than stop at once
+# (section 8.3.3).
 _RETRYABLE_CODES: Final[frozenset[str]] = frozenset(
     {
         "QC_HARNESS_RATE_LIMIT",
@@ -78,9 +83,10 @@ _RETRYABLE_CODES: Final[frozenset[str]] = frozenset(
 
 _MODES: Final[frozenset[str]] = frozenset({"live", "replay"})
 
-_DEFAULT_MAX_ATTEMPTS: Final[int] = 3
-_DEFAULT_BACKOFF_SEC: Final[float] = 2.0
 _DEFAULT_BREAKER_THRESHOLD: Final[int] = 5
+
+_RATE_LIMIT: Final[str] = "QC_HARNESS_RATE_LIMIT"
+_GATEWAY_FAILURE: Final[str] = "QC_HARNESS_GATEWAY_FAILURE"
 
 # A REFUSAL, under either attribution. Neither extends the breaker's streak
 # once the run has answered (design section 8.6.7).
@@ -103,8 +109,9 @@ _FIXTURE_ABSENT: Final[frozenset[str]] = frozenset(
 def is_retryable(code: str) -> bool:
     """Return whether a provider failure may answer differently if asked again.
 
-    Read by the candidate dispatcher and by the judge channel, so the two stop
-    on the same codes (design sections 8.3 and 8.3.3).
+    Read by the judge channel, which counts such a failure toward its stop
+    rather than stopping at once (design section 8.3.3). The harness retries
+    none of them; the SDK does (section 8.5.8).
 
     Args:
         code (str): A harness taxonomy code.
@@ -138,8 +145,11 @@ class DispatchOutcome:
         mode (str): ``live`` or ``replay``.
         duration_ms (int): Measured by the dispatcher, per design section 4.4.
         duration_kind (str): ``measured`` or ``truncated``.
-        attempts (int): Requests issued, so a retried case is visible.
-        rate_limit_encounters (int): Counted rather than absorbed by retry.
+        attempts (int): Harness attempts issued, two where a 504 was retried
+            (design section 8.5.8). The SDK's own retries are in
+            ``wire_attempts``.
+        rate_limit_encounters (int): The 429s its wire attempts met.
+        period_exhausted (bool): A 429 named a spent quota period (8.6.4).
         response (Optional[NormalizedResponse]): Absent exactly when skipped.
         request (Optional[dict]): The composed request that produced it,
             retained so a finding can be filed with the provider from the
@@ -173,6 +183,7 @@ class DispatchOutcome:
     missing_artifact: Optional[MissingArtifact] = None
     wire_attempts: tuple[WireAttempt, ...] = ()
     failure_detail: str = ""
+    period_exhausted: bool = False
 
     def __post_init__(self) -> None:
         """Refuse an outcome that is both a measurement and a skip, or neither.
@@ -228,6 +239,9 @@ class DispatchPlan:
         timeout_ms (int): Every live request's timeout, from the engine's
             roster entry, the roster's default where none is given (design
             section 7.15.7).
+        gateway_retry_step_sec (float): What a 504's single retry adds to
+            ``timeout_ms``, from ``--gateway-timeout-retry-sec``, 60 by
+            default (design section 8.5.8).
     """
 
     mode: str
@@ -237,6 +251,7 @@ class DispatchPlan:
     keep_connection: bool = False
     fill_gaps: bool = False
     timeout_ms: int = DEFAULT_TIMEOUT_MS
+    gateway_retry_step_sec: float = DEFAULT_GATEWAY_RETRY_STEP_SEC
 
     def __post_init__(self) -> None:
         """Refuse a mode the dispatcher does not recognise.
@@ -313,9 +328,10 @@ class DispatchSession(RunSpend, JobState):
     Attributes:
         spacing_sec (float): Minimum interval between live requests, per engine
             configuration. Inapplicable in replay, which spends no quota.
-        max_attempts (int): Requests per case before backoff is exhausted.
-        backoff_sec (float): Base delay, doubled per attempt.
         breaker_threshold (int): Consecutive case failures that abort the run.
+        gateway_timeouts (GatewayTimeoutCount): The candidate's consecutive
+            harness attempts answered 504, apart from the judge's (design
+            section 8.5.8).
         monotonic (Callable): Injected clock, so spacing is testable without
             waiting. See design section 8.2.
         delay (Callable): Injected sleep, for the same reason.
@@ -328,9 +344,8 @@ class DispatchSession(RunSpend, JobState):
     """
 
     spacing_sec: float = 0.0
-    max_attempts: int = _DEFAULT_MAX_ATTEMPTS
-    backoff_sec: float = _DEFAULT_BACKOFF_SEC
     breaker_threshold: int = _DEFAULT_BREAKER_THRESHOLD
+    gateway_timeouts: GatewayTimeoutCount = field(default_factory=GatewayTimeoutCount)
     monotonic: Callable[[], float] = time.monotonic
     delay: Callable[[float], None] = time.sleep
     rate_limit_encounters: int = 0
@@ -416,6 +431,21 @@ class DispatchSession(RunSpend, JobState):
                 f"QC_HARNESS_CREDIT_EXHAUSTED: {outcome.engine} reported the account's "
                 f"credit or spending cap spent at {outcome.case_id}, so every remaining "
                 f"case would fail identically"
+            )
+        # A SPENT QUOTA PERIOD ENDS THE JOB AT ONCE (sections 8.3.4 and 8.6.4).
+        if outcome.period_exhausted:
+            logger.error("%s: the quota period is spent at %s", code, outcome.case_id)
+            self.end_job("candidate", code, 1, outcome.failure_detail)
+            raise CircuitBreakerTripped(
+                f"{code}: {outcome.engine} reported its quota period spent at "
+                f"{outcome.case_id}, so every remaining case would be refused until it resets"
+            )
+        # SIX ATTEMPTS ANSWERED 504 END THE JOB, before the same-code streak.
+        if code == _GATEWAY_FAILURE and end_job_at_six(
+            self.gateway_timeouts, self, "candidate", code, outcome.failure_detail
+        ):
+            raise CircuitBreakerTripped(
+                f"{code}: {outcome.engine} answered six consecutive candidate attempts 504"
             )
 
         # A REFUSAL IN A RUN THAT HAS ANSWERED IS AN ANSWER about one request,
@@ -510,18 +540,17 @@ class _AttemptTally:
     """What one case has spent so far.
 
     Attributes:
-        attempts (int): Requests issued, so a retried case is visible.
-        rate_limits (int): Encountered rather than absorbed silently by retry.
+        attempts (int): Harness attempts issued, two where a 504 was retried.
+        rate_limits (int): One where the harness itself received a 429; the
+            outcome reads the wire attempts first.
         code (str): The most recent harness code, carried into a skip.
         period_exhausted (bool): Set where a rate limit named a period no
-            backoff can outwait, which separates "come back in a minute" from
-            "come back tomorrow" in the run's own record. **The count alone
-            cannot carry this**: three rate limits look identical whether the
-            allowance returns in seconds or at midnight, and the remedies
-            differ (design section 8.6.4).
+            wait in the run reaches, which ends the job (design section 8.6.4).
+        started (float): When the latest attempt began, monotonic.
     """
 
     attempts: int = 0
+    started: float = 0.0
     rate_limits: int = 0
     code: str = "QC_HARNESS_PARSER_ERROR"
     period_exhausted: bool = False
@@ -688,88 +717,78 @@ def _replay_case(context: _CaseContext) -> DispatchOutcome:
 
 
 def _dispatch_live(context: _CaseContext, session: DispatchSession) -> DispatchOutcome:
-    """Issue the request, retrying a retryable failure within the bound.
+    """Issue the request once, and a second time only where it was answered 504.
 
-    A retry is **the same request issued again**, not a second turn. A9 forbids
-    a loop, and ``attempts`` records that the request went twice so a retried
-    case stays distinguishable from a first-try success.
+    The SDK retries every other failure inside the one harness attempt. A 504
+    is sent once more on a new connection with the roster timeout raised by
+    the plan's step, and the roster timeout is restored afterwards. Every
+    harness attempt counts toward the candidate's 504 count, which a 504
+    extends and anything else resets. A retry is **the same request issued
+    again**, not a second turn (A9), and ``attempts`` records it. Design:
+    ``tier2_execution.md`` section 8.5.8.
 
     Args:
         context (_CaseContext): The case and its composed request.
         session (DispatchSession): Run-level pacing state.
 
     Returns:
-        DispatchOutcome: The measurement, or a skip once backoff is exhausted.
-        **Exhausted backoff skips and continues**, because the objective is
-        measuring a model rather than load-testing a provider.
+        DispatchOutcome: The measurement, or a skip carrying the last
+        failure's code.
     """
-    tally = _AttemptTally()
-    started = session.monotonic()
-    for attempt in range(1, session.max_attempts + 1):
-        tally.attempts = attempt
-        # THE CEILING IS CHECKED BEFORE SPENDING, not after. A run that has
-        # reached it stops rather than finishing the corpus, and says so with its
-        # own code: this is us declining, not the provider, and the remedy is a
-        # decision about the budget rather than about pacing.
+    tally = _AttemptTally(started=session.monotonic())
+
+    def start_attempt() -> None:
+        """Count, check the ceiling, space and stamp one harness attempt.
+
+        Returns:
+            None
+
+        Raises:
+            _CeilingReached: Where the run's ceiling is reached, before sending.
+        """
+        tally.attempts += 1
+        # THE CEILING IS CHECKED BEFORE SPENDING: us declining, not the provider.
         if session.ceiling_reached():
-            tally.code = BUDGET_STOP
-            if session.unpriced:
-                logger.error(
-                    "%s: a ceiling of %.4f was set and %s is unpriced, so the "
-                    "ceiling could not be honoured and the run stops rather "
-                    "than spending without one",
-                    tally.code, session.max_spend, ", ".join(sorted(session.unpriced)),
-                )
-            else:
-                logger.warning(
-                    "%s: the run has spent %.4f against a ceiling of %.4f, so "
-                    "this case was not dispatched",
-                    tally.code, session.spent, session.max_spend,
-                )
-            return _skip(context, session, tally, started)
-
+            raise _CeilingReached()
         session.wait_for_slot()
-        started = session.monotonic()
+        tally.started = session.monotonic()
         session.record_request()
-        try:
-            raw = context.adapter.dispatch(context.request)
-        except Exception as error:  # pylint: disable=broad-exception-caught
-            tally.code = context.adapter.map_error(error)
-            futile = False
-            if tally.code == "QC_HARNESS_RATE_LIMIT":
-                tally.rate_limits += 1
-                # A PERIOD NO BACKOFF CAN OUTWAIT ENDS THE ATTEMPTS HERE. The
-                # status is retryable in general because a per-minute rate
-                # clears on its own; a per-day allowance does not, and two
-                # further attempts two and four seconds later ask a question
-                # already answered (design section 8.6.4).
-                futile = context.adapter.period_quota_exhausted(error)
-                if futile:
-                    tally.period_exhausted = True
-                    logger.warning(
-                        "%s: the quota period is spent, so the remaining "
-                        "attempts are abandoned rather than spent",
-                        context.adapter.engine_name,
-                    )
-            if (
-                futile
-                or tally.code not in _RETRYABLE_CODES
-                or attempt == session.max_attempts
-            ):
-                return _skip(context, session, tally, started)
-            # A NEW CONNECTION FOR THE NEXT ATTEMPT. A failed attempt can
-            # leave the connection worse than it found it: a half-open socket,
-            # a stuck stream, or a pool entry pinned to the instance that just
-            # returned 503. Retrying on it asks the same unhealthy path the
-            # same question. This does not fix a rate limit, whose quota is
-            # keyed to the credential (design section 7.11).
-            context.adapter.release()
-            session.delay(session.backoff_sec * (2 ** (attempt - 1)))
-            continue
 
-        return _measured(context, session, tally, started, raw)
+    try:
+        raw = send_once_more_on_504(
+            context.adapter, context.request, session.gateway_timeouts,
+            context.plan.gateway_retry_step_sec, role="candidate",
+            before_attempt=start_attempt,
+        )
+    except _CeilingReached:
+        tally.code = BUDGET_STOP
+        if session.unpriced:
+            logger.error(
+                "%s: a ceiling of %.4f was set and %s is unpriced, so the "
+                "ceiling could not be honoured and the run stops rather "
+                "than spending without one",
+                tally.code, session.max_spend, ", ".join(sorted(session.unpriced)),
+            )
+        else:
+            logger.warning(
+                "%s: the run has spent %.4f against a ceiling of %.4f, so "
+                "this case was not dispatched",
+                tally.code, session.spent, session.max_spend,
+            )
+        return _skip(context, session, tally, tally.started)
+    except Exception as error:  # pylint: disable=broad-exception-caught
+        tally.code = context.adapter.map_error(error)
+        if tally.code == _RATE_LIMIT:
+            tally.rate_limits = 1
+            # A SPENT PERIOD ENDS THE JOB at the breaker: no wait inside the
+            # run reaches the reset (design section 8.6.4).
+            tally.period_exhausted = context.adapter.period_quota_exhausted(error)
+        return _skip(context, session, tally, tally.started)
+    return _measured(context, session, tally, tally.started, raw)
 
-    return _skip(context, session, tally, started)
+
+class _CeilingReached(Exception):
+    """The run's spend ceiling was reached before an attempt was sent."""
 
 
 def _measured(
@@ -815,7 +834,7 @@ def _measured(
         duration_ms=elapsed_ms,
         duration_kind="measured",
         attempts=tally.attempts,
-        rate_limit_encounters=tally.rate_limits,
+        rate_limit_encounters=rate_limited(attempts) or tally.rate_limits,
         response=response,
         request=context.request,
         wire_attempts=attempts,
@@ -854,11 +873,12 @@ def _skip(
         duration_ms=int((session.monotonic() - started) * 1000),
         duration_kind="truncated" if truncated else "measured",
         attempts=tally.attempts,
-        rate_limit_encounters=tally.rate_limits,
+        rate_limit_encounters=rate_limited(attempts) or tally.rate_limits,
         taxonomy_code=code,
         request=context.request,
         wire_attempts=attempts,
         failure_detail=failure_detail(code, "candidate", engine, attempts),
+        period_exhausted=tally.period_exhausted,
     )
 
 

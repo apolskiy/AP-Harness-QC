@@ -450,19 +450,21 @@ quotaValue : 20
 retryDelay : 52s
 ```
 
-So the adapter reads it, and a case whose quota period is spent **stops after one
-attempt instead of three**. The encounter is still counted and the skip still
-carries `QC_HARNESS_RATE_LIMIT`; what changes is that the run no longer spends
-two further attempts on a question already answered.
+So the adapter reads it, and **a spent quota period ends the job at the first
+case that meets it**, since every later request would be refused until the
+reset. The skip carries `QC_HARNESS_RATE_LIMIT`, the job's summary names it,
+and the run exits 3 (`tier2_execution.md` sections 8.3.4 and 8.6.4).
 
 **Ignore `retryDelay` when the period is a day.** The 52 seconds above sits
 beside a quota that resets once daily. Nothing in the harness reads that field,
 and nothing should: honouring it would retry until the day turned.
 
-**An adapter that cannot tell keeps its retries.** Only the vendor knows its own
-body shape, so an adapter with no answer returns "unknown", and unknown keeps the
-backoff rather than abandoning it. Losing the per-minute recovery in order to
-handle the daily one would be the wrong trade.
+**The SDK retries a per-minute rate, and the harness does not.** The openai and
+anthropic clients retry a `429` twice by default and the Gen AI client is built
+to make three attempts, so a case skipping on `QC_HARNESS_RATE_LIMIT` already
+went three times. The count each case reports is read from the wire attempts,
+so the SDK's retries are in it (`tier2_execution.md` section 8.5.8). An adapter
+that cannot name the period leaves the job running.
 
 #### What the free tier actually allows
 
@@ -563,6 +565,31 @@ the output says.
 **A case whose every request failed is listed too**, with the request as it
 was sent, redacted, so it can be compared against the provider's current API
 reference.
+
+### 6.5 A 504 is sent once more, with a longer deadline
+
+**The harness retries one status, and the SDK every other.** A `504` is sent
+once more on a new connection, with the engine's roster timeout plus a step of
+60 seconds, for the candidate and for the judge. A `502`, a client timeout and
+everything else are sent once by the harness and retried by the SDK only
+(`tier2_execution.md` section 8.5.8).
+
+| You see | It means |
+|---|---|
+| `attempts` 2 and a measured case | The first attempt was answered `504`, and the retry at the longer deadline answered |
+| `attempts` 2 and a `QC_HARNESS_GATEWAY_FAILURE` skip | Both were answered `504`. The second wire attempt's `timeout_ms` shows the longer deadline |
+| `attempts` 1 and a `QC_HARNESS_GATEWAY_FAILURE` skip | A `502`, which is never retried by the harness |
+| The job ended on `QC_HARNESS_GATEWAY_FAILURE`, six repeats | Six harness attempts in a row answered `504`, three cases, for one role. The candidate and the judge count apart |
+
+**The step is a run flag.** A model that needs longer than its roster timeout
+on most cases wants its `timeout_ms` raised in `config/engines.yaml`; the step
+is for the occasional slow answer.
+
+```
+pytest -m "evaluator or tool or sec" --engine gemini --mode live --gateway-timeout-retry-sec 120
+```
+
+The line runs unchanged in bash and PowerShell.
 
 ---
 

@@ -29,6 +29,33 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### The SDK retries what it can, and the harness retries a 504 once with a longer deadline, 2026-12-05
+
+**Why.** The harness retried every transient failure three times at the
+engine's own timeout, each attempt wrapping the SDK's own retries, so one case
+could send nine requests with the same deadline. A 504, a gateway stating the
+engine did not answer in time, was retried exactly like a 500 or a 502, and
+the unchanged deadline could not separate an engine too slow to answer from a
+route that answers nothing. A 429 naming a spent day still left the job
+running case after case.
+
+**What changed.**
+- The harness's three-attempt loop is retired. The openai and anthropic
+  clients keep their default retries, and the Gen AI client is built with
+  `HttpRetryOptions`: three attempts on `429`, `500` and `503`.
+- A `504` is sent once more on a new connection with the roster timeout plus a
+  step, 60 seconds by default and set by `--gateway-timeout-retry-sec`, for the
+  candidate and the judge, through `execution/gateway_timeout_retry.py`.
+- Six consecutive harness attempts answered `504` end the job, each role
+  counted apart. A `429` naming a spent quota period ends it at once.
+- Each wire attempt records `timeout_ms`, the timeout it was sent with, and a
+  case's rate-limit count is read from its wire attempts.
+- `tier2_execution.md` section 8.5.8, `harness_running_jobs.md` sections 6.2
+  and 6.5, requirements `MQC_REQ_HAR_EXE_0166` to `0169`, 17 cases added and
+  4 retired.
+- README: 1289 instrument cases, from 1276, and 480 requirements traced, from
+  476.
+
 ### A case whose every request failed attaches its exchanges, redacted wherever a secret sits, 2026-12-05
 
 **Why.** A case whose every candidate request failed, a 504 at the deadline

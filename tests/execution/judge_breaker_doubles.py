@@ -3,13 +3,14 @@
 """Doubles for driving a live judge channel through a scripted provider.
 
 Created: 2026-11-06
-Last updated: 2026-11-11
+Last updated: 2026-12-06
 
 This file contains a judge request double, a provider that answers from a
 script and counts what reached it, a builder for a live gemini channel wired
 to that provider, the two provider failures the breaker cases raise, a
 judgement reporting the priced judge model, and a priced run session with a
-ceiling.
+ceiling; and, for the 504 cases, the 504 a gateway sends and a channel at a
+set timeout that logs the timeout each attempt went with.
 
 **Used by** ``tests/execution/mqc_uni_judge_breaker.py``, whose cases check
 when a judge channel stops asking a judge that will not answer, and
@@ -182,3 +183,52 @@ def busy() -> Exception:
         Exception: The failure, which maps to ``QC_HARNESS_PROVIDER_UNAVAILABLE``.
     """
     return genai_errors.ServerError(code=503, response_json={"error": {"code": 503}})
+
+
+# THE JUDGE TIMEOUT AND STEP THE 504 CASES RUN WITH.
+JUDGE_MS = 600000
+STEP_SEC = 60.0
+
+
+def gateway_timeout() -> Exception:
+    """Return the 504 a gateway sends when the judge behind it did not answer in time.
+
+    Returns:
+        Exception: The failure, which maps to ``QC_HARNESS_GATEWAY_FAILURE``.
+    """
+    return genai_errors.ServerError(code=504, response_json={"error": {"code": 504}})
+
+
+def timed_channel(
+    monkeypatch: pytest.MonkeyPatch, provider: ScriptedJudge, budget: DispatchSession,
+) -> tuple[JudgeChannel, list[int]]:
+    """Return a gemini judge channel at the 504 cases' timeout, logging each attempt's timeout.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): pytest's patcher.
+        provider (ScriptedJudge): The scripted provider.
+        budget (DispatchSession): The run's session.
+
+    Returns:
+        tuple: The channel, and the timeout each attempt went with.
+    """
+    channel = JudgeChannel(
+        "gemini", model=MODEL,
+        plan=JudgementPlan(budget=budget, timeout_ms=JUDGE_MS, gateway_retry_step_sec=STEP_SEC),
+    )
+    timeouts: list[int] = []
+
+    def send(request: Any) -> Any:
+        """Log the timeout this attempt went with, then let the script answer.
+
+        Args:
+            request (Any): The provider request.
+
+        Returns:
+            Any: The scripted response.
+        """
+        timeouts.append(channel.adapter.timeout_ms)
+        return provider.dispatch(request)
+
+    monkeypatch.setattr(channel.adapter, "dispatch", send)
+    return channel, timeouts

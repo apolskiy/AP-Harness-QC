@@ -3,7 +3,7 @@
 """The interface every model provider adapter implements, and the code they share.
 
 Created: 2026-09-26
-Last updated: 2026-12-03
+Last updated: 2026-12-06
 
 This file contains :class:`ProviderAdapter`, the abstract interface an adapter
 fills in, composing a request from a case, dispatching it once, normalizing
@@ -46,6 +46,7 @@ from cmn.config import DEFAULT_TIMEOUT_MS
 from cmn.observations import detected_run_context
 from cmn.tokens import TokenUsage
 from cmn.registries import is_adapter_error_code, taxonomy_for_status
+from execution.gateway_timeout_retry import http_status
 from execution.normalize import NormalizedResponse, ToolCall
 from execution.wire import WireAttempt, WireRecorder
 
@@ -514,9 +515,7 @@ class ConfiguredAdapter(ProviderAdapter):
         # ONE table rather than a copy per adapter: what a status means is a
         # property of HTTP, not of a vendor (design section 8.5.6). The SDKs
         # differ only in which attribute carries it.
-        mapped = taxonomy_for_status(
-            getattr(error, "status_code", getattr(error, "code", None))
-        )
+        mapped = taxonomy_for_status(http_status(error))
         # THE STATUS DECIDES THE KIND, THE PROVIDER'S WORDS NARROW IT. A 429 the
         # adapter reads as spent credit takes the credit code, and anything it
         # does not recognise stays a rate limit (design section 8.6.5).
@@ -533,6 +532,17 @@ class ConfiguredAdapter(ProviderAdapter):
             type(error).__name__, error,
         )
         return "QC_HARNESS_PARSER_ERROR"
+
+    def set_timeout_ms(self, timeout_ms: int) -> None:
+        """Set the timeout the next client this adapter builds sends with.
+
+        Args:
+            timeout_ms (int): Milliseconds.
+
+        Returns:
+            None
+        """
+        self._timeout_ms = int(timeout_ms)
 
     def period_quota_exhausted(self, error: Exception) -> bool:  # pylint: disable=unused-argument
         """Report whether a rate limit names a period this run cannot outwait.

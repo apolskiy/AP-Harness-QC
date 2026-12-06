@@ -3,7 +3,7 @@
 """The adapter that sends cases to Google's Gemini models and reads their replies.
 
 Created: 2026-09-26
-Last updated: 2026-12-03
+Last updated: 2026-12-06
 
 This file contains :class:`GeminiAdapter`, which implements the interface in
 :mod:`execution.adapters.base` against the Google Gen AI API. It composes and
@@ -53,6 +53,11 @@ from execution.normalize import NormalizedResponse, ToolCall
 logger = logging.getLogger(__name__)
 
 _ENGINE_NAME: Final[str] = "gemini"
+
+# THE SDK'S RETRIES, three attempts as the openai and anthropic clients make by
+# default, on the statuses a wait can clear (``tier2_execution.md`` 8.5.8).
+_SDK_ATTEMPTS: Final[int] = 3
+_SDK_RETRIED_STATUSES: Final[tuple[int, ...]] = (429, 500, 503)
 
 # Supplied at execution time per B8, never hardcoded into a case. This is the
 # fallback when configuration names no model, so an unconfigured run is still
@@ -248,6 +253,13 @@ class GeminiAdapter(ConfiguredAdapter):
             http_options=genai_types.HttpOptions(
                 timeout=self.timeout_ms,
                 client_args={"transport": self.wire.transport()},
+                # THE SDK RETRIES, NOT THE HARNESS, and this library retries
+                # nothing unless told. Never a 502 or a 504: a 502 is not
+                # retried at all and a 504 is the harness's, at a longer
+                # deadline (``tier2_execution.md`` section 8.5.8).
+                retry_options=genai_types.HttpRetryOptions(
+                    attempts=_SDK_ATTEMPTS, http_status_codes=list(_SDK_RETRIED_STATUSES),
+                ),
             )
         )
 

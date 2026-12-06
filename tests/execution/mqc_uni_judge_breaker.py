@@ -3,7 +3,7 @@
 """Unit cases for when a judge channel stops asking a judge that will not answer.
 
 Created: 2026-11-06
-Last updated: 2026-11-21
+Last updated: 2026-12-06
 
 This file contains ``TestMQCJudgeBreaker``, three cases on
 :class:`execution.judge_channel.JudgeChannel`. They check that a judge failure
@@ -29,6 +29,9 @@ Specified by ``docs/design/tier2_execution.md`` sections 8.3.3 and 8.3.4.
 #   113306  a_judge_rejecting_the_request_is_not_asked_again
 #   113307  a_judge_failing_transiently_stops_at_the_breaker_threshold
 #   113312  a_judge_stopped_on_a_non_retryable_code_ends_the_job
+# TestMQCJudgeGatewayTimeout
+#   113315  a_judge_504_is_retried_once_at_the_timeout_plus_the_step
+#   113316  six_judge_504_attempts_end_the_job_apart_from_the_candidate
 # ------------------------------------------------------------ end of cases
 
 from pathlib import Path
@@ -39,11 +42,15 @@ from execution.dispatch import DispatchPlan, DispatchSession, dispatch_case
 from ingestion.schemas import EvaluationCase
 from tests.execution.judge_breaker_doubles import (
     AWARDED,
+    JUDGE_MS,
+    STEP_SEC,
     JudgeRequestDouble,
     ScriptedJudge,
     busy,
+    gateway_timeout,
     rejected,
     scripted_channel,
+    timed_channel,
 )
 from tests.execution.provider_doubles import gemini_judgement
 
@@ -154,3 +161,69 @@ class TestMQCJudgeBreaker:
                               DispatchPlan(mode="replay", fixture_root=tmp_path), session)
         assert after.taxonomy_code == "QC_HARNESS_REQUEST_REJECTED", after
         assert session.exit_status(0) == 3
+
+
+class TestMQCJudgeGatewayTimeout:
+    """The judge's single 504 retry, and its own count toward ending the job."""
+
+    def MQC_EXE_UNI_113315_a_judge_504_is_retried_once_at_the_timeout_plus_the_step(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A judge 504 goes again once at the judge timeout plus the step, then it is restored.
+
+        Steps:
+            1. Answer the first judge attempt 504 and the second with a score.
+               Verify the score is returned, the attempts went at the judge
+               timeout and at it plus the step, and the adapter holds the
+               judge timeout again.
+
+        Args:
+            monkeypatch (pytest.MonkeyPatch): pytest's patcher.
+
+        Returns:
+            None
+        """
+        provider = ScriptedJudge([gateway_timeout(), gemini_judgement(AWARDED)])
+        channel, timeouts = timed_channel(monkeypatch, provider, DispatchSession())
+
+        assert channel.invoke(JudgeRequestDouble()) == AWARDED
+        assert timeouts == [JUDGE_MS, JUDGE_MS + int(STEP_SEC * 1000)], timeouts
+        assert channel.adapter.timeout_ms == JUDGE_MS, channel.adapter.timeout_ms
+
+    def MQC_EXE_UNI_113316_six_judge_504_attempts_end_the_job_apart_from_the_candidate(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The judge ends the job at its own sixth 504 attempt, the candidate's count untouched.
+
+        Steps:
+            1. Give the run a candidate count of four, and answer every judge
+               attempt 504. Judge twice. Verify four judge attempts went and
+               the job runs, though the two counts would sum past six.
+            2. Judge a third time. Verify the job ended on
+               ``QC_HARNESS_GATEWAY_FAILURE``, role judge, six repeats, and the
+               candidate's count is still four.
+
+        Args:
+            monkeypatch (pytest.MonkeyPatch): pytest's patcher.
+
+        Returns:
+            None
+        """
+        budget = DispatchSession()
+        budget.gateway_timeouts.attempts = 4
+        provider = ScriptedJudge([gateway_timeout()] * 6)
+        channel, timeouts = timed_channel(monkeypatch, provider, budget)
+
+        for _judgement in range(2):
+            with pytest.raises(ValueError, match="QC_HARNESS_GATEWAY_FAILURE"):
+                channel.invoke(JudgeRequestDouble())
+        assert len(timeouts) == 4, timeouts
+        assert budget.job_end is None, "the judge's and the candidate's counts were added"
+
+        with pytest.raises(ValueError, match="QC_HARNESS_GATEWAY_FAILURE"):
+            channel.invoke(JudgeRequestDouble())
+        assert budget.job_end is not None, "six judge attempts answered 504 left the job running"
+        assert (budget.job_end.role, budget.job_end.code, budget.job_end.repeats) == (
+            "judge", "QC_HARNESS_GATEWAY_FAILURE", 6
+        ), budget.job_end
+        assert budget.gateway_timeouts.attempts == 4, budget.gateway_timeouts

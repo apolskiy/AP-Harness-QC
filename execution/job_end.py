@@ -3,7 +3,7 @@
 """When a run's job ends on a failure, and what each failure says about itself.
 
 Created: 2026-11-21
-Last updated: 2026-11-21
+Last updated: 2026-12-06
 
 This file contains ``JobEnd``, the record of the failure that ended a job: the
 role that failed, its code, how many times running, and its detail;
@@ -15,15 +15,19 @@ from the failed HTTP attempt.
 
 **The dispatcher and the judge channel both end a job here.** The candidate
 breaker in ``execution/dispatch.py`` ends it on one code three cases running,
-five failures running of any code, or an auth error; the judge channel ends it
-when the judge stops. Once ended, every later dispatch is a skip naming the
-failure, sent to no provider, and the run exits 3 whatever else passed.
+five failures running of any code, an auth error, spent credit or a spent
+quota period; the judge channel ends it when the judge stops. Either ends it
+on six consecutive harness attempts answered 504, each role counted apart by
+``execution/gateway_timeout_retry.py`` and never added together. Once ended, every later
+dispatch is a skip naming the failure, sent to no provider, and the run exits
+3 whatever else passed.
 
 **An HTTP failure names no party.** The detail says what came back and from
 where; whether the harness, the model or provider, a proxy or an edge caused it
 is for the investigation the ended job asks for.
 
-Specified by ``docs/design/tier2_execution.md`` sections 7.15.6 and 8.3.4.
+Specified by ``docs/design/tier2_execution.md`` sections 7.15.6, 8.3.4 and
+8.5.8.
 """
 
 import json

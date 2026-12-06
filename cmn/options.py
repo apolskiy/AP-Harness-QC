@@ -3,7 +3,7 @@
 """The option registry, every command line flag a run accepts, declared once.
 
 Created: 2026-09-24
-Last updated: 2026-11-30
+Last updated: 2026-12-06
 
 This file contains ``Option``, one declared flag; ``registered_options``,
 ``option`` and ``defaults``, which read the registry; ``validate_value``, which
@@ -246,6 +246,14 @@ _OPTIONS: Final[tuple[Option, ...]] = (
         help_text=(
             "Abort the run before a request would take total spend past this "
             "many USD. Zero means no ceiling"
+        ),
+    ),
+    Option(
+        name="gateway-timeout-retry-sec",
+        default=60.0,
+        help_text=(
+            "Seconds a 504's single retry adds to the engine's timeout, for the "
+            "candidate and the judge alike"
         ),
     ),
     Option(

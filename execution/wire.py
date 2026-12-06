@@ -3,7 +3,7 @@
 """The HTTP attempts a dispatch makes, recorded with their credentials removed.
 
 Created: 2026-11-20
-Last updated: 2026-11-21
+Last updated: 2026-12-06
 
 This file contains ``WireAttempt``, one HTTP request and what came back,
 including a failed attempt's body or error message;
@@ -40,7 +40,9 @@ import httpx
 from cmn.log_scrubbing import REDACTED, credential_values, scrub_text
 from cmn.tokens import TokenUsage
 
-__all__ = ("REDACTED", "WireAttempt", "WireRecorder", "base_transport", "redact_headers")
+__all__ = (
+    "REDACTED", "WireAttempt", "WireRecorder", "base_transport", "rate_limited", "redact_headers",
+)
 
 # HEADERS CARRYING A CREDENTIAL BY NAME, matched lower case. Any name
 # containing one of the fragments is caught too, which is what covers
@@ -97,6 +99,9 @@ class WireAttempt:
             4096 characters; empty for a 2xx or no response.
         error_message (str): The transport error's message, scrubbed; empty
             where a response arrived.
+        timeout_ms (Optional[int]): The read timeout the SDK sent it with, so a
+            504 retry shows its longer deadline (design section 8.5.8); None
+            where the request carried none.
     """
 
     attempt_index: int
@@ -111,6 +116,7 @@ class WireAttempt:
     elapsed_ms: int = 0
     error_body: str = ""
     error_message: str = ""
+    timeout_ms: Optional[int] = None
 
     def as_mapping(self) -> dict[str, Any]:
         """Return the attempt as a report carries it.
@@ -131,6 +137,7 @@ class WireAttempt:
             "elapsed_ms": self.elapsed_ms,
             "error_body": self.error_body,
             "error_message": self.error_message,
+            "timeout_ms": self.timeout_ms,
         }
 
     def reported_usage(self) -> TokenUsage:
@@ -174,6 +181,36 @@ class WireAttempt:
             output_tokens=count("completion_tokens", "output_tokens", "candidatesTokenCount"),
             thinking_tokens=count("thoughtsTokenCount"),
         )
+
+
+def rate_limited(attempts: Iterable[WireAttempt]) -> int:
+    """Return how many attempts were answered 429, the SDK's own retries included.
+
+    The SDK retries a 429 inside one harness attempt, so the count is read
+    here rather than from what the harness received (design section 8.5.8).
+
+    Args:
+        attempts (Iterable[WireAttempt]): The attempts recorded.
+
+    Returns:
+        int: The count.
+    """
+    return sum(1 for attempt in attempts if attempt.status == 429)
+
+
+def _sent_timeout_ms(request: httpx.Request) -> Optional[int]:
+    """Return the read timeout the SDK sent a request with, in milliseconds.
+
+    Args:
+        request (httpx.Request): The request as built, carrying httpx's
+            ``timeout`` extension.
+
+    Returns:
+        Optional[int]: The read timeout, or None where the request carries none.
+    """
+    timeout = request.extensions.get("timeout")
+    read = timeout.get("read") if isinstance(timeout, dict) else None
+    return None if read is None else int(round(float(read) * 1000))
 
 
 def base_transport() -> httpx.BaseTransport:
@@ -349,6 +386,7 @@ class WireRecorder:
             elapsed_ms=int((time.monotonic() - started) * 1000),
             error_body=_error_body(response, environ),
             error_message="" if error is None else scrub_text(str(error), environ),
+            timeout_ms=_sent_timeout_ms(request),
         ))
 
     def take(self) -> tuple[WireAttempt, ...]:

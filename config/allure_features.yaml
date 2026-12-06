@@ -72,6 +72,7 @@ modules:
   tests/execution/mqc_uni_spent_credit.py: Engine dispatch
   tests/execution/mqc_uni_dispatch.py: Engine dispatch
   tests/execution/mqc_uni_dispatch_recording.py: Engine dispatch
+  tests/execution/mqc_uni_gateway_timeout_retry.py: Engine dispatch
   tests/execution/mqc_uni_judgement_replay.py: Engine dispatch
   tests/execution/mqc_uni_judge_breaker.py: Engine dispatch
   tests/execution/mqc_uni_judge_usage.py: Engine dispatch

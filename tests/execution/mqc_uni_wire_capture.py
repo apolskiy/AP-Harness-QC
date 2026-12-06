@@ -3,7 +3,7 @@
 """Unit cases for the HTTP attempts a dispatch records, their redaction, and the log.
 
 Created: 2026-11-20
-Last updated: 2026-12-03
+Last updated: 2026-12-06
 
 This file contains ``TestMQCWireCapture``, which checks that every HTTP
 attempt a live dispatch or judgement makes is recorded with its method, URL,
@@ -32,6 +32,7 @@ Specified by ``docs/design/tier2_execution.md`` sections 7.15 and 7.15.6.
 #
 # TestMQCWireCapture
 #   460000  every_attempt_records_its_headers_status_and_body_hash
+#   460056  each_wire_attempt_carries_the_timeout_it_was_sent_with
 #   460001  a_url_query_string_never_reaches_the_record
 #   460002  an_sdk_retry_is_a_second_attempt_of_one_dispatch
 #   460003  an_attempt_raising_before_a_response_records_its_error_class
@@ -134,6 +135,29 @@ class TestMQCWireCapture:
         assert record["response_headers"]["x-request-id"] == "req-1", record
         assert record["body_sha256"] == hashlib.sha256(sent[0].content).hexdigest(), record
         assert record["elapsed_ms"] >= 0, record
+
+    def MQC_EXE_UNI_460056_each_wire_attempt_carries_the_timeout_it_was_sent_with(
+        self, planted: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An attempt records the timeout its SDK sent it with, in milliseconds.
+
+        Steps:
+            1. Dispatch grok's minimal request through an adapter built with a
+               timeout of 180000. Verify its one attempt records 180000.
+
+        Args:
+            planted (str): The planted credential.
+            monkeypatch (pytest.MonkeyPatch): pytest's patcher.
+
+        Returns:
+            None
+        """
+        step(1, "dispatch with a 180000 ms timeout and read the one attempt's timeout")
+        assert planted
+        serve_mock(monkeypatch, reply_handler(WIRE_ENGINES["grok"].reply))
+        attempts = dispatch_minimal("grok", timeout_ms=180000).take_wire_attempts()
+        record = attempts[0].as_mapping()
+        assert record.get("timeout_ms") == 180000, record
 
     def MQC_EXE_UNI_460001_a_url_query_string_never_reaches_the_record(self) -> None:
         """A credential carried in a query string is not recorded with the URL.

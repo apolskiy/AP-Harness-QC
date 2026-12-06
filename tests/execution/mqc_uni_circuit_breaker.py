@@ -3,7 +3,7 @@
 """Unit cases for when the candidate's failures end the job.
 
 Created: 2026-11-21
-Last updated: 2026-11-26
+Last updated: 2026-12-06
 
 This file contains ``TestMQCCircuitBreaker``, cases on
 :func:`execution.dispatch.dispatch_case` and ``DispatchSession``. They check
@@ -121,7 +121,6 @@ class TestMQCCircuitBreaker:
         Returns:
             None
         """
-        session.max_attempts = 1
         session.breaker_threshold = 3
         plan = plan_for(tmp_path)
 
@@ -179,7 +178,6 @@ class TestMQCCircuitBreaker:
         Returns:
             None
         """
-        session.max_attempts = 1
         plan = plan_for(tmp_path)
         scripted(claude_error("rate_limit"))
         for _case in range(2):
@@ -234,7 +232,6 @@ class TestMQCCircuitBreaker:
         Returns:
             None
         """
-        session.max_attempts = 1
         plan = plan_for(tmp_path)
         limited, busy = claude_error("rate_limit"), claude_error("unavailable_503")
         scripted(limited, busy, limited, busy, limited)
@@ -302,7 +299,6 @@ class TestMQCCircuitBreaker:
         Returns:
             None
         """
-        session.max_attempts = 1
         session.breaker_threshold = 3
         plan = plan_for(tmp_path)
 

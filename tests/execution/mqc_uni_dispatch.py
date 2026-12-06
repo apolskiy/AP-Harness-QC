@@ -3,7 +3,7 @@
 """Unit cases for how requests to a provider are paced, retried and stopped.
 
 Created: 2026-09-26
-Last updated: 2026-11-21
+Last updated: 2026-12-06
 
 Its cases check :func:`execution.dispatch.dispatch_case` and
 ``DispatchSession``. Live requests are spaced at the configured interval and
@@ -41,10 +41,7 @@ A failure here is **not a model finding**, so the module carries no priority mar
 #   113200  replay_mode_applies_no_request_spacing
 #   113201  request_spacing_honoured_at_configured_interval
 # TestMQCRetryAndBackoff
-#   113202  exhausted_backoff_skips_case_with_rate_limit_code
 #   113205  rate_limit_encounters_are_counted_and_reported
-#   113215  a_spent_quota_period_abandons_its_remaining_attempts
-#   113216  a_rate_limit_of_unknown_period_keeps_its_retries
 #   113207  candidate_timeout_maps_to_candidate_code_not_generic
 #   113208  timeout_records_duration_kind_truncated
 # TestMQCDispatcherRestraint
@@ -67,6 +64,7 @@ from execution.judge_channel import JudgeChannel
 from execution.dispatch import DispatchPlan, DispatchSession, dispatch_case
 from execution.normalize import NormalizedResponse
 from execution.replay import FixtureKey, hash_request, record_fixture
+from execution.wire import WireAttempt
 from tests.execution.dispatch_support import FakeClock, plan_for, scripted_claude
 from tests.execution.provider_doubles import claude_response, claude_error
 from ingestion.schemas import EvaluationCase
@@ -196,123 +194,47 @@ class TestMQCRequestSpacing:
 class TestMQCRetryAndBackoff:
     """What the dispatcher retries, and what it refuses to retry."""
 
-    def MQC_EXE_UNI_113202_exhausted_backoff_skips_case_with_rate_limit_code(
-        self, minimal_case: EvaluationCase, session: DispatchSession, tmp_path: Path, scripted: Any
-    ) -> None:
-        """Exhausted backoff skips and continues; it never fails the case.
-
-        The objective is measuring a model, not load-testing a provider. A
-        failure here would also attribute our pacing problem to the model.
-
-        Args:
-            minimal_case (Any): The case to dispatch.
-            session (DispatchSession): The paced session.
-            tmp_path (Any): pytest's temporary directory.
-            scripted (Any): Dispatch scripting helper.
-
-        Returns:
-            None
-        """
-        session.max_attempts = 3
-        calls = scripted(claude_error("rate_limit"))
-        outcome = dispatch_case(minimal_case, "claude", plan_for(tmp_path), session)
-
-        assert outcome.measured is False
-        assert outcome.taxonomy_code == "QC_HARNESS_RATE_LIMIT"
-        assert outcome.attempts == 3
-        assert len(calls) == 3
-
     def MQC_EXE_UNI_113205_rate_limit_encounters_are_counted_and_reported(
-        self, minimal_case: EvaluationCase, session: DispatchSession, tmp_path: Path, scripted: Any
+        self, minimal_case: EvaluationCase, session: DispatchSession, tmp_path: Path,
+        scripted: Any, monkeypatch: Any,
     ) -> None:
-        """Retry must not absorb the encounter silently.
+        """A 429 the SDK retried past is counted from the wire, not absorbed.
 
         A run that succeeded after twelve rate limits and a run that succeeded
         after none look identical without this count, and the first is one
-        spacing change away from failing entirely.
+        spacing change away from failing entirely. The SDK retries a 429
+        inside one harness attempt, so the count reads the wire attempts
+        (design section 8.5.8).
+
+        Steps:
+            1. Dispatch a case whose one harness attempt went twice on the wire,
+               answered 429 and then 200. Verify it was measured in one
+               attempt and one rate limit was counted, on the outcome and the
+               session.
 
         Args:
             minimal_case (Any): The case to dispatch.
             session (DispatchSession): The paced session.
             tmp_path (Any): pytest's temporary directory.
             scripted (Any): Dispatch scripting helper.
+            monkeypatch (Any): To serve the wire attempts the SDK made.
 
         Returns:
             None
         """
-        scripted(claude_error("rate_limit"), claude_response())
+        wire = tuple(
+            WireAttempt(attempt_index=index, method="POST", url="https://x.invalid",
+                        request_headers={}, body_sha256="", status=status)
+            for index, status in enumerate((429, 200))
+        )
+        monkeypatch.setattr(ClaudeAdapter, "take_wire_attempts", lambda _self: wire)
+        scripted(claude_response())
         outcome = dispatch_case(minimal_case, "claude", plan_for(tmp_path), session)
 
         assert outcome.measured is True
-        assert outcome.attempts == 2
+        assert outcome.attempts == 1
         assert outcome.rate_limit_encounters == 1
         assert session.rate_limit_encounters == 1
-
-    def MQC_EXE_UNI_113215_a_spent_quota_period_abandons_its_remaining_attempts(
-        self, minimal_case: EvaluationCase, session: DispatchSession, tmp_path: Path,
-        scripted: Any, monkeypatch: Any
-    ) -> None:
-        """A 429 naming a day is not retried, because no backoff reaches a day.
-
-        **The status alone does not decide this.** A per-minute rate clears on
-        its own and is worth a retry; a per-day allowance does not, and the
-        two further attempts would ask a question already answered. Measured
-        live on 2026-09-26, where a free tier allowing twenty requests a day
-        stalled a recording run at nineteen fixtures.
-
-        Args:
-            minimal_case (Any): The case to dispatch.
-            session (DispatchSession): The paced session.
-            tmp_path (Any): pytest's temporary directory.
-            scripted (Any): Dispatch scripting helper.
-            monkeypatch (Any): To make the adapter report a spent period.
-
-        Returns:
-            None
-        """
-        session.max_attempts = 3
-        monkeypatch.setattr(
-            ClaudeAdapter, "period_quota_exhausted", lambda _self, _error: True
-        )
-        calls = scripted(claude_error("rate_limit"))
-        outcome = dispatch_case(minimal_case, "claude", plan_for(tmp_path), session)
-
-        assert outcome.measured is False
-        assert outcome.taxonomy_code == "QC_HARNESS_RATE_LIMIT"
-        # ONE ATTEMPT, NOT THREE, and the encounter still counted.
-        assert outcome.attempts == 1
-        assert len(calls) == 1
-        assert outcome.rate_limit_encounters == 1
-
-    def MQC_EXE_UNI_113216_a_rate_limit_of_unknown_period_keeps_its_retries(
-        self, minimal_case: EvaluationCase, session: DispatchSession, tmp_path: Path,
-        scripted: Any
-    ) -> None:
-        """An adapter that cannot tell keeps the retry rather than losing it.
-
-        **The default has to fail open**, because the useful case is the
-        per-minute rate that a retry does clear. An adapter whose provider does
-        not name the quota answers "unknown", and unknown must not silently
-        become "give up": that would trade a recoverable condition away to
-        handle an unrecoverable one.
-
-        Args:
-            minimal_case (Any): The case to dispatch.
-            session (DispatchSession): The paced session.
-            tmp_path (Any): pytest's temporary directory.
-            scripted (Any): Dispatch scripting helper.
-
-        Returns:
-            None
-        """
-        session.max_attempts = 3
-        calls = scripted(claude_error("rate_limit"), claude_response())
-
-        outcome = dispatch_case(minimal_case, "claude", plan_for(tmp_path), session)
-
-        assert outcome.measured is True
-        assert outcome.attempts == 2
-        assert len(calls) == 2
 
     def MQC_EXE_UNI_113207_candidate_timeout_maps_to_candidate_code_not_generic(
         self, minimal_case: EvaluationCase, session: DispatchSession, tmp_path: Path, scripted: Any
@@ -332,7 +254,6 @@ class TestMQCRetryAndBackoff:
         Returns:
             None
         """
-        session.max_attempts = 2
         scripted(claude_error("timeout"))
         outcome = dispatch_case(minimal_case, "claude", plan_for(tmp_path), session)
         assert outcome.taxonomy_code == "QC_HARNESS_CANDIDATE_TIMEOUT"
@@ -356,7 +277,6 @@ class TestMQCRetryAndBackoff:
         Returns:
             None
         """
-        session.max_attempts = 1
         scripted(claude_error("timeout"))
         timed_out = dispatch_case(minimal_case, "claude", plan_for(tmp_path), session)
         assert timed_out.duration_kind == "truncated"

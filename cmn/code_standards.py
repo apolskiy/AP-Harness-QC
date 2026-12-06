@@ -3,7 +3,7 @@
 """Code standards checks, the style rules pylint cannot express, run over a source tree.
 
 Created: 2026-09-23
-Last updated: 2026-11-21
+Last updated: 2026-12-06
 
 This file contains ``annotation_gaps`` and ``future_annotation_imports`` for the
 annotation rules; ``header_problems`` and ``markup_header_problems`` for SPDX
@@ -644,6 +644,7 @@ _MUTABLE_BY_DESIGN: Final[dict[str, str]] = {
     "DispatchSession": "accumulates the outcomes a run measured, per engine",
     "RunSpend": "accumulates what a run spent, by role, against its ceiling",
     "JobState": "accumulates the candidate's same-code streak and the failure ending the job",
+    "GatewayTimeoutCount": "counts one role's consecutive attempts answered 504",
     "_AttemptTally": "counts attempts and failures as dispatch proceeds",
     "_Progress": "counts cases as the evaluation pipeline advances",
 }

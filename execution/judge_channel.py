@@ -3,7 +3,7 @@
 """The connection the LLM judge is called through, kept apart from the model under test.
 
 Created: 2026-09-26
-Last updated: 2026-12-03
+Last updated: 2026-12-06
 
 This file contains :class:`JudgeChannel`, which owns one judge engine's
 adapter and connection, paces its own requests, and through ``invoke`` returns
@@ -67,6 +67,12 @@ from execution.adapters.registry import (
     engines_for_role,
 )
 from execution.dispatch import BUDGET_STOP, DispatchSession, is_retryable
+from execution.gateway_timeout_retry import (
+    DEFAULT_GATEWAY_RETRY_STEP_SEC,
+    GatewayTimeoutCount,
+    end_job_at_six,
+    send_once_more_on_504,
+)
 from execution.job_end import failure_detail
 from execution.wire import WireAttempt
 from execution.replay import (
@@ -117,6 +123,9 @@ class JudgementPlan:
             candidate's `DispatchPlan.timeout_ms`;
             :func:`judge_channel_from_roster` sets it from the judge engine's
             roster `judge_timeout_ms` (design section 7.15.9).
+        gateway_retry_step_sec (float): What a judge 504's single retry adds
+            to ``timeout_ms``, the candidate's step, 60 by default (design
+            section 8.5.8).
     """
 
     mode: str = "live"
@@ -126,6 +135,7 @@ class JudgementPlan:
     record: bool = False
     budget: Optional[DispatchSession] = field(default=None, compare=False, hash=False)
     timeout_ms: int = DEFAULT_JUDGE_TIMEOUT_MS
+    gateway_retry_step_sec: float = DEFAULT_GATEWAY_RETRY_STEP_SEC
 
     def __post_init__(self) -> None:
         """Refuse a plan that cannot do what it says.
@@ -221,6 +231,9 @@ class JudgeChannel:
         # beside the threshold the candidate breaker reads.
         self._stopped: Optional[str] = None
         self._stopped_detail = ""
+        # THE JUDGE'S CONSECUTIVE ATTEMPTS ANSWERED 504, never added to the
+        # candidate's (design section 8.5.8).
+        self._gateway_timeouts = GatewayTimeoutCount()
 
     @property
     def engine(self) -> str:
@@ -382,7 +395,12 @@ class JudgeChannel:
             # discarded every token count the judge had just billed for. The
             # judge is the expensive half of a graded case: its input carries the
             # rubric, the anchors and the candidate's response.
-            raw = self._adapter.dispatch(composed)
+            # A 504 IS SENT ONCE MORE at the judge timeout plus the step,
+            # counted on the judge's own count (design section 8.5.8).
+            raw = send_once_more_on_504(
+                self._adapter, composed, self._gateway_timeouts,
+                self._plan.gateway_retry_step_sec, role="judge",
+            )
             billed = self._adapter.read_usage(raw)
             self._usage = self._usage + billed
             reply = self._adapter.parse_judgement(raw)
@@ -412,6 +430,7 @@ class JudgeChannel:
             self._charge_failed(attempts)
             detail = failure_detail(code, "judge", self.engine, attempts)
             logger.warning("%s; judging %s", detail, request.case_id)
+            self._end_on_gateway_timeouts(code, detail)
             self._count_failure(code, detail)
             raise ValueError(
                 f"{detail}; the judge could not be reached for {request.case_id}"
@@ -506,6 +525,23 @@ class JudgeChannel:
             return self._adapter.resolve_model_version(raw)
         except ValueError:
             return str(self._adapter.requested_model)
+
+
+    def _end_on_gateway_timeouts(self, code: str, detail: str) -> None:
+        """Stop the channel and end the job at the judge's sixth consecutive attempt answered 504.
+
+        Counted apart from the candidate's (design section 8.5.8).
+
+        Args:
+            code (str): The harness code the failure mapped to.
+            detail (str): The failure, as :func:`failure_detail` states it.
+
+        Returns:
+            None
+        """
+        if end_job_at_six(self._gateway_timeouts, self._budget, "judge", code, detail):
+            self._stopped = code
+            self._stopped_detail = detail
 
     def _count_failure(self, code: str, detail: str) -> None:
         """Stop the channel on a failure that will repeat, or at the threshold, ending the job.

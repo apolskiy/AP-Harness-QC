@@ -56,6 +56,10 @@ flags:
   # session and the fail-closed rule were already covered by MQC_EXE_UNI_113700
   # and 113702, while nothing proved the flag reached them.
   "--max-spend": {owner: consumer}
+  # THE PLANS CARRY IT AND THE CONSUMER BUILDS THE PLANS. 113235 and 113239
+  # prove the default and the registration here; the case repository's plan
+  # builder passing the value on is that repository's case.
+  "--gateway-timeout-retry-sec": {owner: consumer}
 
   # --- declared gaps, dated ------------------------------------------------
   #

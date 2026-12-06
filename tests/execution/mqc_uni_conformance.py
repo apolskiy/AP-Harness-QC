@@ -3,7 +3,7 @@
 """Unit cases for the adapter registry and for every engine carrying its conformance cases.
 
 Created: 2026-09-26
-Last updated: 2026-10-21
+Last updated: 2026-12-06
 
 Its cases check :mod:`execution.adapters.registry`. Every registered adapter is
 enrolled in the conformance battery, one case per engine and check named in
@@ -32,8 +32,6 @@ A failure here is **not a model finding**, so the module carries no priority mar
 #   113114  the_registry_enrols_every_adapter_in_the_battery
 #   113113  registering_two_adapters_under_one_engine_name_fails
 #   113115  an_unregistered_engine_name_names_what_is_registered
-# TestMQCStatusFamilyConformance
-#   113119  a_transient_provider_failure_is_retried
 # ------------------------------------------------------------ end of cases
 
 from pathlib import Path
@@ -41,7 +39,6 @@ from pathlib import Path
 import pytest
 
 from cmn.case_coverage import uncovered_members
-from execution.dispatch import _RETRYABLE_CODES  # pylint: disable=protected-access
 from execution.adapters.registry import (
     adapter_for,
     register_adapter,
@@ -103,43 +100,3 @@ class TestMQCAdapterRegistry:
             adapter_for("gemeni")
         for engine in registered_engines():
             assert engine in str(caught.value)
-
-
-class TestMQCStatusFamilyConformance:
-    """Every status says whose defect it is, and a live run said so first."""
-
-    def MQC_EXE_UNI_113119_a_transient_provider_failure_is_retried(self) -> None:
-        """It joins rate limits and timeouts, and nothing else does.
-
-        **The provider said the condition was temporary and the harness had
-        backoff ready.** The two never met, because the code it mapped to was
-        not retryable and correctly so.
-
-        **The set stays closed.** A retry against anything else spends quota
-        to receive the same answer, which is why this asserts the membership
-        rather than only the addition.
-
-        Returns:
-            None
-        """
-        assert "QC_HARNESS_PROVIDER_UNAVAILABLE" in _RETRYABLE_CODES
-        assert _RETRYABLE_CODES == frozenset(
-            {
-                "QC_HARNESS_RATE_LIMIT",
-                "QC_HARNESS_CANDIDATE_TIMEOUT",
-                "QC_HARNESS_PROVIDER_UNAVAILABLE",
-                # A GATEWAY BETWEEN US AND THE PROVIDER, which is frequently
-                # momentary and is not the provider reporting itself busy
-                # (design section 8.5.4).
-                "QC_HARNESS_GATEWAY_FAILURE",
-            }
-        ), "the retryable set changed, and a retry is quota spent on the same answer"
-
-        # NOT RETRYABLE, because the same malformed request gets the same
-        # answer, and neither is a credential that is wrong.
-        for settled in (
-            "QC_HARNESS_REQUEST_REJECTED",
-            "QC_HARNESS_AUTH_ERROR",
-            "QC_HARNESS_VERSION_UNAVAILABLE",
-        ):
-            assert settled not in _RETRYABLE_CODES

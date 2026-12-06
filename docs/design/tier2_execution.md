@@ -1540,6 +1540,10 @@ spending anyway.
 `MQC_EXE_UNI_113214` asserts the release happens between attempts and not only
 at the end of the case.
 
+**Amended by section 8.5.8, 2026-12-05**: the only harness retry left is a
+`504`'s, which releases the connection the same way. Every other retry is the
+SDK's, on the connection pool the SDK manages.
+
 
 ---
 
@@ -2414,6 +2418,10 @@ count.
 
 **Amended by section 8.3.4**: the stop ends the job, so it lasts the run.
 
+**Amended by section 8.5.8, 2026-12-05**: a `504` is retried once with a
+longer deadline before it counts, and six consecutive judge attempts answered
+`504` end the job.
+
 #### 8.3.4 A repeated failure ends the job, for investigation
 
 Added 2026-11-21 at the project owner's ruling: "skip works, if eval engine
@@ -2440,8 +2448,10 @@ says nothing about the cases after it.
 | The candidate, a non-retryable code, once | Skips that case only. Each case composes its own request, so a 400 or a 404 can belong to one case alone, and section 8.6.7 already ends a 403 at its case |
 | The candidate, the same code on 3 consecutive cases, retryable or not | **Ends** |
 | The candidate, 5 consecutive failures of any code | **Ends**, the existing threshold kept as the backstop for an outage that answers with a different status each time |
+| The candidate or the judge, 6 consecutive attempts answered `504`, each role counted apart | **Ends**, since 2026-12-05 (section 8.5.8) |
 | The candidate, `QC_HARNESS_AUTH_ERROR` | Ends at once, as before |
 | The candidate, `QC_HARNESS_CREDIT_EXHAUSTED` | **Ends at once**, since 2026-11-26: no wait produces funds, so every later case would fail identically (section 8.6.5) |
+| The candidate, `QC_HARNESS_RATE_LIMIT` whose message names a spent period | **Ends at once**, since 2026-12-05: no wait inside the run reaches the reset (sections 8.6.4 and 8.5.8) |
 | A budget stop, a missing or stale fixture, a refusal in a run that has measured | Neither counts nor ends it (sections 8.3.1, 8.3.2, 8.6.7) |
 
 **A stopped judge ends the job too, although the deterministic cases could
@@ -2532,6 +2542,9 @@ succeeds, which is the only thing that makes a retry worth its quota.
 
 `MQC_EXE_UNI_113118` asserts the mapping across every registered adapter, and
 `113119` that the code is retried rather than reported once.
+
+**Amended by section 8.5.8, 2026-12-05**: the SDK does these retries, not the
+harness.
 
 
 #### 8.5.3 The status says whose defect it is, and what to do about it
@@ -2633,6 +2646,9 @@ A gateway failure is frequently momentary, so a retry is worth its quota. What
 changes is what an operator does when the retries are exhausted, which is
 exactly what a taxonomy code is for.
 
+**Amended by section 8.5.8, 2026-12-05**: the harness never retries a `502`,
+and retries a `504` once, with the engine's timeout raised by a step.
+
 ##### The status is read from the exception, which every SDK exposes
 
 `502` and `504` are indistinguishable by exception class: the OpenAI and
@@ -2728,6 +2744,142 @@ everywhere else.
 make `execution/` import `evaluation/`, which neither tier does in either
 direction (section 7.7.3).
 
+#### 8.5.8 The SDK retries what it can, and the harness retries a 504 once, with a longer deadline
+
+Added 2026-12-05 at the project owner's rulings.
+
+**What was wrong.** A) A 504 was retried like a 500 or a 503: up to three
+harness attempts at the engine's own timeout, each wrapping the SDK's own
+retries, so one case could send nine requests with the same deadline. A 502
+was retried the same way. B) The harness loop treated the shared code
+`QC_HARNESS_GATEWAY_FAILURE` as one condition, and the deadline never changed,
+so a retry asked the same question again: it could not tell an engine too busy
+to answer within its timeout from a route that answers nothing.
+
+**The rule.** "We want as much as possible in SDK and api. for 504 we are
+forced to do this in harness", the owner's ruling, because a retry kept in the
+SDK is a retry the harness does not have to fix.
+
+| Failure | Retried by | How |
+|---|---|---|
+| `429`, `500`, `503` | **The SDK** | openai and anthropic: their default of two retries. Gen AI: `HttpRetryOptions`, three attempts, statuses `429`, `500` and `503` |
+| A client timeout or a connection error | **The SDK** | The same retries. Each SDK retries both by default once retries are on |
+| **`504`** | **The harness, once** | The connection is released and the request sent again with the engine's roster timeout **plus the step**; if that fails the case skips |
+| `502` | **Never by the harness.** The openai and anthropic SDKs retry it, the Gen AI SDK does not | The case skips. A bad gateway means the route needs fixing, and waiting does not fix it |
+
+**The harness's own three-attempt loop is retired**, for every code but `504`.
+`max_attempts` and `backoff_sec` no longer govern a retry. A rate limit is
+still counted (section 8.5.3), now from the `429` statuses the SDK met, read
+from the wire attempts (section 7.15.6), since the harness no longer sees each
+one. **A `429` naming a spent period ends the job at once** (section 8.6.4),
+since no retry inside the run reaches the reset.
+
+**Only a `504` takes the rule, not a client timeout.** The owner's ruling:
+"504 is a well defined error. Other engine timeouts can happen for various
+reasons not necessarily engines fault. Could be our own or github network
+outage." A `504` is a gateway stating that the engine behind it did not
+answer in time, so a longer deadline asks the one question that separates an
+overloaded engine from a dead route. A client timeout states only that our
+side stopped waiting.
+
+**`502` and `504` share a code, so the rule reads the status.** The status is
+read from the exception the way section 8.5.4 reads it, `status_code` for the
+openai and anthropic SDKs and `code` for the Gen AI SDK. The code stays
+`QC_HARNESS_GATEWAY_FAILURE` for both, as the operator response after the
+retry is the same: look at the path.
+
+##### The longer deadline is the engine's own
+
+**The retry's timeout is the engine's roster timeout plus the step**, from
+`config/engines.yaml`: `timeout_ms` for the engine as candidate,
+`judge_timeout_ms` for it as judge. **The step defaults to 60 seconds** and
+`--gateway-timeout-retry-sec` overrides it for the run, candidate and judge
+alike.
+
+**The adapter carries it**, because every adapter builds its client from its
+own timeout: the retry raises the adapter's timeout, releases the client so
+the next dispatch builds a new one (section 7.11), sends, and restores the
+roster timeout whatever came back. For the Gen AI SDK the timeout travels with
+the request, so the longer deadline is the one the provider enforces.
+
+##### The judge takes the same retry, and counts it apart
+
+**The judge channel gains the single `504` retry and nothing else.** It
+retries no other code today, and keeps that: every other failure counts
+toward its stop as section 8.3.3 states.
+
+##### Six failed `504` attempts in a row end the job, per role
+
+**Each role counts its own consecutive harness attempts answered `504`**, the
+candidate in `DispatchSession` and the judge in its channel, and the two are
+never added together. **Six ends the job**, `JobEnd` naming the role, the code
+and six repeats (section 8.3.4). Any harness attempt ending otherwise resets
+that role's count.
+
+**A harness attempt counts once, whatever the SDK sent inside it.** Six is
+three cases on every engine, though the openai and anthropic SDKs may have
+retried each `504` twice within its attempt. The diagnostics list every wire
+request regardless (section 7.15.6).
+
+**For the candidate it lands where section 8.3.4 already ends a job**: three
+consecutive cases skipping on `QC_HARNESS_GATEWAY_FAILURE` is the same-code
+streak, at the same case. The `504` count is what the job's summary reports,
+since it is the more specific of the two.
+
+##### Where it lives
+
+**One routine, two callers.** `execution/gateway_timeout_retry.py` holds
+`send_once_more_on_504`, which the candidate dispatcher and the judge channel
+both send through, each passing its own `GatewayTimeoutCount`, and
+`end_job_at_six`, which ends the job for either role. What follows a failure,
+a skip or a stopped judge, stays with the caller. It is its own module because
+the subject pushed `execution/dispatch.py` past the 900 line runway
+(`code-style.md` section 5.1). The `429` count reads the wire attempts through
+`execution.wire.rate_limited`.
+
+##### What a reader sees
+
+| | First attempt | The retry |
+|---|---|---|
+| Wire attempt | `status` 504, `elapsed_ms` near the roster timeout | Its own `status`, and `timeout_ms` the roster timeout plus the step |
+| The case | | Measured, or skipped with `QC_HARNESS_GATEWAY_FAILURE` and `attempts` 2 |
+
+**Each wire attempt carries the timeout it was sent with**, `timeout_ms`,
+since an attempt list showing two 504s without their deadlines cannot show
+that the retry waited longer.
+
+##### The cases
+
+Requirements `MQC_REQ_HAR_EXE_0166` to `0169`, with `0065`, `0073` and `0074`
+reworded.
+
+| ID | Category | Asserts |
+|---|---|---|
+| `113229` | P | `a_504_is_retried_once_with_the_roster_timeout_plus_the_step` |
+| `113230` | N | `a_502_is_sent_once` |
+| `113231` | N | `a_500_is_sent_once_by_the_harness` |
+| `113236` | N | `a_503_is_sent_once_by_the_harness` |
+| `113237` | N | `a_429_is_sent_once_by_the_harness` |
+| `113238` | N | `a_client_timeout_is_sent_once_by_the_harness` |
+| `113232` | B | `six_candidate_504_attempts_end_the_job_five_do_not` |
+| `113233` | P | `an_answered_504_retry_resets_the_count_and_the_timeout` |
+| `113234` | N | `a_spent_quota_period_ends_the_job_at_once` (section 8.6.4) |
+| `113235` | P | `the_step_defaults_to_60_seconds` |
+| `113239` | P | `the_flag_sets_the_step` |
+| `113315` | P | `a_judge_504_is_retried_once_at_the_timeout_plus_the_step` |
+| `113316` | B | `six_judge_504_attempts_end_the_job_apart_from_the_candidate` |
+| `113042` | P | `gemini_sdk_retries_429_500_503_and_never_502_or_504` |
+| `113043` | P | `the_openai_client_keeps_its_default_retries` |
+| `113044` | P | `the_anthropic_client_keeps_its_default_retries` |
+| `460056` | P | `each_wire_attempt_carries_the_timeout_it_was_sent_with` |
+
+**Retired 2026-12-05**, their behaviour removed by this section: `113119`
+`a_transient_provider_failure_is_retried`, `113202`
+`exhausted_backoff_skips_case_with_rate_limit_code`, `113215`
+`a_spent_quota_period_abandons_its_remaining_attempts`, which `113234`
+replaces, and `113216` `a_rate_limit_of_unknown_period_keeps_its_retries`.
+`113214` stays and drives the `504` retry.
+
 
 ### 8.6 Every failure has a level, and the level decides the remedy
 
@@ -2813,6 +2965,13 @@ ends the job (section 8.3.4).
 
 Added 2026-09-26 from a measurement, after a recording run stalled at nineteen
 fixtures and three further runs added none.
+
+**Amended by section 8.5.8, 2026-12-05.** The SDK retries a `429` and cannot
+read its period, so a spent period is no longer met by abandoning the harness's
+remaining attempts. **It ends the job at once**, at the project owner's ruling:
+"ends the job on first used-up daily quota. There is no point in spending
+tokens on requests." `period_quota_exhausted` still reads the period, now to
+end the job (section 8.3.4).
 
 Section 8.5 listed `QC_HARNESS_RATE_LIMIT` as retryable, which is right for one
 of the three conditions a 429 carries and wrong for the other two. **The status
@@ -3216,7 +3375,7 @@ the twenty-first check and any fifth engine are in the partition
 | `113604` | P | `recorded_fixture_carries_resolved_model_version` |
 | `113200` | P | `replay_mode_applies_no_request_spacing` |
 | `113201` | B | `request_spacing_honoured_at_configured_interval` |
-| `113202` | N | `exhausted_backoff_skips_case_with_rate_limit_code` |
+| ~~`113202`~~ | | ~~`exhausted_backoff_skips_case_with_rate_limit_code`~~. **Retired 2026-12-05**: the harness no longer retries a rate limit (section 8.5.8) |
 | `113203` | N | `circuit_breaker_aborts_after_consecutive_failures` |
 | `113204` | N | `auth_error_aborts_immediately` |
 | `113221` | N | `a_budget_stop_does_not_trip_the_breaker` (section 8.3.1) |
@@ -3341,7 +3500,7 @@ the twenty-first check and any fifth engine are in the partition
 | `113835` | N | `gemini_transient_failure_is_not_a_parser_error` |
 | `113855` | N | `grok_transient_failure_is_not_a_parser_error` |
 | `113875` | N | `openai_transient_failure_is_not_a_parser_error` |
-| `113119` | P | `a_transient_provider_failure_is_retried` |
+| ~~`113119`~~ | | ~~`a_transient_provider_failure_is_retried`~~. **Retired 2026-12-05**: the SDK retries it, and `113231` asserts the harness sends a 500 once, and `113236` to `113238` a 503, a 429 and a client timeout (section 8.5.8) |
 | ~~`113120`~~ | | ~~`a_rejected_request_is_not_an_unanticipated_failure`~~. **Retired 2026-10-16**, split into one case per input (`harness_test_taxonomy.md` section 1.1): `113816`, `113836`, `113856`, `113876`. One case per registered engine, in that engine's conformance module |
 | `113816` | N | `claude_rejected_request_is_not_unanticipated` |
 | `113836` | N | `gemini_rejected_request_is_not_unanticipated` |
@@ -3390,8 +3549,8 @@ the twenty-first check and any fifth engine are in the partition
 | `113303` | N | `the_judge_channel_imports_no_evaluation_module` |
 | `113213` | P | `filling_gaps_dispatches_only_what_is_missing` |
 | `113214` | P | `a_retry_attempt_opens_its_own_connection` |
-| `113215` | N | `a_spent_quota_period_abandons_its_remaining_attempts` |
-| `113216` | B | `a_rate_limit_of_unknown_period_keeps_its_retries` |
+| ~~`113215`~~ | | ~~`a_spent_quota_period_abandons_its_remaining_attempts`~~. **Retired 2026-12-05**: a spent period ends the job, which `113234` asserts (section 8.6.4) |
+| ~~`113216`~~ | | ~~`a_rate_limit_of_unknown_period_keeps_its_retries`~~. **Retired 2026-12-05**: the harness keeps no retries for a rate limit (section 8.5.8) |
 | `113016` | P | `gemini_reads_the_spent_period_from_the_quota_id` |
 | `113038` | N | `gemini_codes_a_spending_cap_as_spent_credit` (8.6.5) |
 | `113039` | B | `a_429_naming_no_spent_credit_stays_a_rate_limit` (8.6.5) |
@@ -3584,7 +3743,7 @@ nothing. Each case leaves exactly one mechanism able to catch it.
 
 Its failure means the canonical shape does not hold across adapters, so every downstream evaluator result would be comparing responses that were never made comparable. Dependents do not execute.
 
-**Inventory: 313 cases, 142 negative, 152 positive, 19 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
+**Inventory: 326 cases, 146 negative, 160 positive, 20 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
 
 ## 11. Traceability
 

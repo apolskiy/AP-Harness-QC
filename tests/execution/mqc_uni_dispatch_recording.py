@@ -3,7 +3,7 @@
 """Unit preconditions for what a dispatch records and what it keeps.
 
 Created: 2026-10-30
-Last updated: 2026-11-17
+Last updated: 2026-12-06
 
 This file contains the recording cases, and it is the second file of the dispatch
 cases: ``mqc_uni_dispatch.py`` is the first and holds dispatching, pacing and the
@@ -161,11 +161,11 @@ class TestMQCRecordingEconomy:
         tmp_path: Path,
         monkeypatch: Any,
     ) -> None:
-        """A failed attempt's connection is discarded before the next.
+        """A 504's connection is discarded before its retry.
 
         **A failed attempt can leave the connection worse than it found it**: a
         half-open socket, a stuck stream, or a pool entry pinned to the
-        instance that just returned 503. Retrying on it asks the same unhealthy
+        instance that just returned 504. Retrying on it asks the same unhealthy
         path the same question.
 
         **Asserted as a sequence, not a count.** What matters is that a client
@@ -211,11 +211,9 @@ class TestMQCRecordingEconomy:
             if self._client is None:  # pylint: disable=protected-access
                 self._client = _Client()  # pylint: disable=protected-access
                 journal.append("opened")
-            raise claude_error("unavailable_503")
+            raise claude_error("unavailable_504")
 
         monkeypatch.setattr(ClaudeAdapter, "dispatch", flaky)
-        session.max_attempts = 3
-        session.backoff_sec = 0.0
 
         outcome = dispatch_case(
             minimal_case, "claude",
@@ -223,11 +221,12 @@ class TestMQCRecordingEconomy:
         )
 
         assert not outcome.measured
-        assert outcome.taxonomy_code == "QC_HARNESS_PROVIDER_UNAVAILABLE"
+        assert outcome.taxonomy_code == "QC_HARNESS_GATEWAY_FAILURE"
 
-        # OPENED AND CLOSED, THREE TIMES OVER, alternating. A connection is
-        # never carried from one attempt into the next.
-        assert journal == ["opened", "closed"] * 3, (
+        # OPENED AND CLOSED, TWICE, alternating: the 504 and its one retry
+        # (design section 8.5.8). A connection is never carried from the
+        # attempt into the retry.
+        assert journal == ["opened", "closed"] * 2, (
             f"the connection journal was {journal}, so an attempt inherited "
             f"the connection state of the one before it"
         )
