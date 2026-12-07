@@ -625,6 +625,37 @@ appear on system and graded replay runs only.
 sends it again, and recording an observation retires its siblings recorded by
 another model, so a regression run never mixes two models' answers.
 
+### 6.7 A run states the timeout in force at its start and its request durations at its close
+
+**A consumer's graded run opens with one line per role** in its header
+(`tier2_execution.md` section 7.15.12):
+
+```
+candidate: openai gpt-6-astra, live, timeout 120.0 s
+judge: gemini gemini-4-carbon, live, timeout 600.0 s
+```
+
+A replayed role reads `replay, no request sent`. The harness's own runs name
+no engine and print neither line.
+
+**Every run closes with the durations of the requests it sent**, after the
+counts (section 7.15.13):
+
+```
+candidate requests: 96, median 12.4 s, mean 15.1 s, p95 41.0 s, max 118.2 s, 1 at or over its timeout
+judge requests: none
+```
+
+| You see | It means | What to do |
+|---|---|---|
+| `none` on both | Nothing was sent: a replay, or a unit run | Nothing |
+| `0 at or over its timeout` | Every attempt finished inside its deadline | Nothing |
+| A count at or over the timeout | That many attempts ran to their deadline, failed or not | Read them with `run_diagnostics_cli`; if the role keeps reaching it, re-derive its timeout (section 7.15.10) |
+| A p95 close to the timeout | The role's requests run near the deadline | The same, before attempts start failing |
+
+Failed attempts are counted at the time they took, so a cut-off attempt shows
+in p95 and max. A unit case's attempts are dropped after it.
+
 ---
 
 ## 7. Running It Locally

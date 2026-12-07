@@ -34,8 +34,7 @@ becomes a question.
 
 | Item | Done when |
 |---|---|
-| The timeout in force is logged | Each band and each debug run logs, at its start, the candidate's and the judge's engine, model and timeout; a unit case asserts the line |
-| Request durations in the run summary | After passed, failed and skipped, one line for the candidate and one for the judge: requests, median, mean, p95, max and the count over the timeout; unit cases cover a run with requests, one with none, and one with a timeout |
+| The timeout in force is logged | `execution.timeout_in_force.timeout_lines` shipped 2026-12-07 with cases 460075 to 460078. Done when the case repository's conftest prints the lines in each band's and each debug run's header, with a case of its own |
 | Calibration reports carry their wire attempts | A calibration run's report holds each judge request's attempts, so a judge's durations are measured; it held none on 2026-12-03 |
 | Every live run commits its request timings | Owner ruling 2026-12-03: kept in git, on the branch the run is on, main's kept on a merge. `tools/extract_request_timings.py` writes `records/timings/<run id>.jsonl` and 35 runs are backfilled; done when each live regression, calibration and debug workflow runs it after its bands and commits the file to the branch it ran on |
 

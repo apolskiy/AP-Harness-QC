@@ -18324,3 +18324,35 @@ machine and not the unit run's closing lines.
 replayed-models line; system in replay exit 0, 24 passed, 0 failed, 0
 skipped, its closing line naming the four engines' models and no warning.
 
+## 2026-12-07: a run states the timeout in force at its start and its request durations at its close
+
+**What was wrong.** A) A band's log named no timeout, and its summary gave
+outcomes and no time. B) The timeout reaches each request through the
+consumer's plans and the durations sit in each exchange report, and nothing
+printed either.
+
+**The rulings.** Asked how to proceed, the owner chose the timeout items before
+the CI re-judge; a replayed role's line states it sends no request; every
+attempt counts, failed ones included; two new modules,
+`execution/timeout_in_force.py` and `execution/request_durations.py`; and the
+case modules mirror them. The design, `tier2_execution.md` sections 7.15.12
+and 7.15.13, was approved before any requirement or code.
+
+**What changed.** The two modules; `cmn.emission.attach_exchanges` hands each
+report to the tally, which makes `cmn/emission.py` the first `cmn` module to
+import from `execution/` at the top level; the conftest's teardown drops a
+unit case's attempts and its summary prints the lines before the replayed
+models. Requirements 0173 and 0174, cases 460075 to 460086, runbook 6.7.
+The task "Request durations in the run summary" is closed; "The timeout in
+force is logged" stays open until the case repository prints the lines.
+
+**Injection.** With the judge's line reading `timeout_ms`, 460076 and 460078
+failed; with `>` for `>=`, 460081 and 460082; with the teardown not dropping
+attempts, 460084; with `attach_exchanges` not feeding the tally, 460085. All
+restored.
+
+**Verified.** pylint over Gate 1's paths exit 0 at 10.00/10; unit exit 0,
+1291 passed, 0 failed, 0 skipped, closing with `candidate requests: none` and
+`judge requests: none`; system in replay exit 0, 24 passed, 0 failed, 0
+skipped, its replayed-models line unchanged.
+

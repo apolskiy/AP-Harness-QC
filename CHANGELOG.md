@@ -29,6 +29,32 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### A run states the timeout in force at its start and its request durations at its close, 2026-12-07
+
+**Why.** A band's log named no timeout, so a request ending at its deadline
+was read against a value looked up in `config/engines.yaml` at whatever commit
+the run resolved. Its summary gave outcomes and no time, so requests running
+near their timeout were found after the run, from the timings file or
+`run_diagnostics_cli`, by someone who thought to look.
+
+**What changed.**
+- `execution/timeout_in_force.py`, new: `timeout_lines` gives one line per
+  role naming the engine, the model, the mode and the timeout in force, the
+  candidate's from the roster's `timeout_ms` and the judge's from its
+  `judge_timeout_ms`, the judge's mode as resolved. A role sending no request
+  says so. A consumer's conftest prints the lines in the run's header.
+- `execution/request_durations.py`, new: a tally of every candidate and judge
+  HTTP attempt, failed ones included, fed by `cmn.emission.attach_exchanges`
+  from each case's exchange report. `request_duration_lines` gives per role
+  the count, median, mean, p95 and max and how many attempts reached their
+  timeout, or `none`. The harness's closing summary prints the lines, and its
+  teardown drops a unit case's attempts.
+- `tier2_execution.md` sections 7.15.12 and 7.15.13, `harness_running_jobs.md`
+  section 6.7; requirements `MQC_REQ_HAR_EXE_0173` and `0174`; cases 460075 to
+  460086.
+- README: 1319 instrument cases, from 1307, and 485 requirements traced, from
+  483.
+
 ### A unit case's replays no longer reach the closing lines, 2026-12-07
 
 **Why.** Unit cases replay synthetic fixtures under made-up model names, and

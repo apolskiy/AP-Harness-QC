@@ -2253,6 +2253,106 @@ the timings file saw it. It now attaches them wherever a request was sent, so
 
 Cases `460045` to `460055`. Requirement: `MQC_REQ_HAR_EXE_0165`.
 
+#### 7.15.12 Each run states, at its start, the timeout in force for each role
+
+Added 2026-12-07 at the project owner's instruction, closing the task "The
+timeout in force is logged".
+
+**What was missing.** A) A band's log named no timeout. A request ending at
+its deadline was read against a value the reader had to look up in
+`config/engines.yaml`, at whatever commit the run had resolved. B) The value
+reaches each request through the plans the consumer builds (section 7.15.7)
+and nothing printed it, so a run on a stale roster looked like any other.
+
+**So every graded band and debug run opens with one line per role**, printed
+in the run's header and logged at `INFO`:
+
+```
+candidate: openai gpt-6-astra, live, timeout 120.0 s
+judge: gemini gemini-4-carbon, live, timeout 600.0 s
+```
+
+| Part | From |
+|---|---|
+| Engine | `--engine` for the candidate; `--judge-engine`, or the roster's judge, for the judge |
+| Model | `roster_models`, the model that engine is asked for in that role |
+| Mode | `--mode` for the candidate; `--judge-mode` resolved by `resolve_judge_mode`, so a judge following the candidate's mode states the mode it runs in |
+| Timeout | The roster's `timeout_ms` for the candidate and `judge_timeout_ms` for the judge, in seconds to a tenth |
+
+**A replayed role sends no request, so no timeout is in force for it**, and
+its line says so: `candidate: openai gpt-6-astra, replay, no request sent`.
+Which models made the fixtures it replays is the closing statement of section
+7.16.3.
+
+**`execution/timeout_in_force.py` builds the lines and the consumer's conftest
+prints them** from `pytest_report_header`. The harness runs no band and names
+no single engine, so its own conftest prints none; its unit cases check the
+lines.
+
+Each case's category is in the inventory, section 10.
+
+| Case | Asserts |
+|---|---|
+| `460075` | A live role's line names its engine, model, mode and timeout in seconds |
+| `460076` | The judge's line carries the roster's `judge_timeout_ms`, never the candidate's `timeout_ms` |
+| `460077` | A replayed role's line says no request is sent and names no timeout |
+| `460078` | A judge following the candidate's mode states the mode `resolve_judge_mode` gives it |
+
+Requirement: `MQC_REQ_HAR_EXE_0173`. The consumer's conftest printing the
+lines is the consumer's case.
+
+#### 7.15.13 Each run closes with the durations of the requests it sent
+
+Added 2026-12-07 at the project owner's instruction, closing the task
+"Request durations in the run summary".
+
+**What was missing.** A) A run's summary gave outcomes and no time. Whether a
+band's requests ran near their timeout was read from the timings file or
+`run_diagnostics_cli`, after the run, by someone who thought to look. B) Every
+attempt already records `elapsed_ms` and the `timeout_ms` it was sent with
+(section 7.15.1), in the exchange report each case attaches, and nothing
+summed them while the run was in front of the reader.
+
+**So the closing summary carries one line per role after the counts**:
+
+```
+candidate requests: 96, median 12.4 s, mean 15.1 s, p95 41.0 s, max 118.2 s, 1 at or over its timeout
+judge requests: none
+```
+
+| Figure | Over |
+|---|---|
+| Requests | Every HTTP attempt of that role, failed ones included |
+| Median, mean, p95, max | The same attempts' `elapsed_ms`, in seconds to a tenth; p95 by nearest rank |
+| At or over its timeout | Attempts whose `elapsed_ms` reached the `timeout_ms` they were sent with: a client that stopped waiting and a provider ending the request at the deadline alike. Measured, not read from an error class |
+
+**Every attempt, failed ones included.** An attempt cut off at its timeout
+counts at its timeout, so slowness shows in p95 and max rather than vanishing
+from them. **A role that sent nothing says `none`**, which is what a replay
+reads.
+
+**Fed from the exchange report.** `cmn.emission.attach_exchanges` builds the
+report every case attaches, holding the candidate's attempts and the judge's
+with their roles; it hands the report to `execution/request_durations.py`,
+which tallies them. **A unit case's attempts are dropped after it**, through
+the teardown section 7.16.3 already uses, so the lines describe the run's
+cases and never a unit case's doubles. Both conftests print the lines.
+
+Each case's category is in the inventory, section 10.
+
+| Case | Asserts |
+|---|---|
+| `460079` | A run with requests states, per role, the count, median, mean, p95 and max |
+| `460080` | A role that sent no request states `none` |
+| `460081` | An attempt whose `elapsed_ms` equals its `timeout_ms` counts at or over it, and one a millisecond under does not |
+| `460082` | A failed attempt is counted with its duration |
+| `460083` | The judge's attempts are counted apart from the candidate's |
+| `460084` | The harness conftest's teardown empties the tally after a unit case |
+| `460085` | The harness's closing summary prints the lines, which a consumer's conftest prints by calling the same function |
+| `460086` | The same teardown keeps the tally after a system case |
+
+Requirement: `MQC_REQ_HAR_EXE_0174`.
+
 ### 7.16 A replay does not depend on which model the roster names
 
 Added 2026-12-06 at the project owner's ruling. **What was wrong:** a
@@ -3829,6 +3929,18 @@ the twenty-first check and any fifth engine are in the partition
 | `460072` | B | `a_requestless_recording_counts_under_the_named_model` (7.16.3) |
 | `460073` | N | `a_unit_case_leaves_no_replayed_models_behind` (7.16.3) |
 | `460074` | P | `a_system_case_keeps_its_replayed_models` (7.16.3) |
+| `460075` | P | `a_live_role_states_engine_model_mode_and_timeout` (7.15.12) |
+| `460076` | P | `the_judge_states_its_own_judge_timeout` (7.15.12) |
+| `460077` | N | `a_replayed_role_states_no_request_sent` (7.15.12) |
+| `460078` | B | `a_judge_following_the_candidate_states_its_resolved_mode` (7.15.12) |
+| `460079` | P | `a_run_states_count_median_mean_p95_and_max_per_role` (7.15.13) |
+| `460080` | B | `a_role_that_sent_no_request_states_none` (7.15.13) |
+| `460081` | B | `an_attempt_at_its_timeout_counts_one_a_millisecond_under_not` (7.15.13) |
+| `460082` | P | `a_failed_attempt_is_counted_with_its_duration` (7.15.13) |
+| `460083` | P | `judge_attempts_are_counted_apart_from_the_candidates` (7.15.13) |
+| `460084` | N | `a_unit_case_leaves_no_request_durations_behind` (7.15.13) |
+| `460085` | P | `the_closing_summary_prints_the_request_durations` (7.15.13) |
+| `460086` | P | `a_system_case_keeps_its_request_durations` (7.15.13) |
 
 #### 10.1.0 The twenty-first conformance check, and why it is not in `1138xx`
 
@@ -3928,7 +4040,7 @@ nothing. Each case leaves exactly one mechanism able to catch it.
 
 Its failure means the canonical shape does not hold across adapters, so every downstream evaluator result would be comparing responses that were never made comparable. Dependents do not execute.
 
-**Inventory: 344 cases, 154 negative, 168 positive, 22 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
+**Inventory: 356 cases, 156 negative, 175 positive, 25 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
 
 ## 11. Traceability
 

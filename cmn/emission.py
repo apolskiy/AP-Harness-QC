@@ -3,7 +3,7 @@
 """Result emission, which publishes each case's observations to its Allure result.
 
 Created: 2026-10-04
-Last updated: 2026-12-05
+Last updated: 2026-12-07
 
 This file contains ``begin_case``, which clears the previous case's record,
 with ``current_run_context`` and ``reset_run_context`` for the context it keeps;
@@ -53,6 +53,7 @@ from cmn.dependencies import inquest_dependency
 from cmn.observations import Observation, RunContext
 from cmn.reporter import reporter
 from cmn.reporting import exchange_report, observation_parameters, vendor_report
+from execution.request_durations import note_exchange_report
 
 logger = logging.getLogger(__name__)
 
@@ -327,7 +328,8 @@ def attach_exchanges(
 ) -> None:
     """Attach every exchange a case made, its prompts and how each answer was read.
 
-    Design: section 5.5.
+    The same report is counted into the run's request durations
+    (``tier2_execution.md`` section 7.15.13). Design: section 5.5.
 
     Args:
         item (Any): The test that ran, whose name identifies the case.
@@ -343,6 +345,7 @@ def attach_exchanges(
         list(results),
         [observation.passed for observation, _ in recorded],
     )
+    note_exchange_report(report)
     reporter.attach(
         json.dumps(report, indent=2, default=str),
         name="exchanges",

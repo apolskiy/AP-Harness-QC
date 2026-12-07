@@ -95,6 +95,7 @@ from cmn.dependencies import (
 from execution.adapters.registry import credential_variables
 from execution.preflight import served_facts
 from execution.replayed_models import forget_unit_case_replays, replayed_model_lines
+from execution.request_durations import forget_unit_case_durations, request_duration_lines
 from ingestion.cases import build_case_id
 from ingestion.schemas import EvaluationCase, GoldenRuleSet, Rubric, TaskDataSet
 from tests.execution.wire_doubles import PLANTED_KEY, WIRE_ENGINES
@@ -290,9 +291,9 @@ def pytest_assertion_pass(item: pytest.Item, lineno: int, orig: str, expl: str) 
 
 
 def pytest_runtest_teardown(item: pytest.Item) -> None:
-    """Drop a unit case's replays from the tally the closing lines read.
+    """Drop a unit case's replays and request durations from the tallies the closing lines read.
 
-    Design: ``tier2_execution.md`` section 7.16.3.
+    Design: ``tier2_execution.md`` sections 7.16.3 and 7.15.13.
 
     Args:
         item (pytest.Item): The test finishing.
@@ -301,6 +302,7 @@ def pytest_runtest_teardown(item: pytest.Item) -> None:
         None
     """
     forget_unit_case_replays(item)
+    forget_unit_case_durations(item)
 
 
 @pytest.hookimpl(hookwrapper=True)
@@ -726,9 +728,13 @@ def pytest_terminal_summary(
             broken=sum(broken),
         ),
     )
-    # THE MODELS REPLAYED, and a warning where one differs from the run's
-    # (`tier2_execution.md` section 7.16.3).
-    for line in [*lines, *broken_detail_lines(stats), *replayed_model_lines()]:
+    # THE REQUEST DURATIONS PER ROLE (`tier2_execution.md` section 7.15.13),
+    # then the models replayed, with a warning where one differs from the
+    # run's (section 7.16.3).
+    for line in [
+        *lines, *broken_detail_lines(stats), *request_duration_lines(),
+        *replayed_model_lines(),
+    ]:
         terminalreporter.write_line(line)
 
     # DROPPED AFTER OUR LINES ARE WRITTEN, because `band_lines` above reads the

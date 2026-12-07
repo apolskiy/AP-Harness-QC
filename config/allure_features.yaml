@@ -84,10 +84,12 @@ modules:
   tests/execution/mqc_uni_replay_across_models.py: Engine dispatch
   tests/execution/mqc_uni_replayed_models.py: Engine dispatch
   tests/execution/mqc_uni_reproduction.py: Engine dispatch
+  tests/execution/mqc_uni_request_durations.py: Engine dispatch
   tests/execution/mqc_uni_request_timeout.py: Engine dispatch
   tests/execution/mqc_uni_request_timings.py: Engine dispatch
   tests/execution/mqc_uni_run_diagnostics.py: Engine dispatch
   tests/execution/mqc_uni_spending.py: Engine dispatch
+  tests/execution/mqc_uni_timeout_in_force.py: Engine dispatch
   tests/execution/mqc_uni_wire_capture.py: Engine dispatch
 
   # Evaluation: the screen, the assertions and the judge.
