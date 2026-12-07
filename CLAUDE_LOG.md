@@ -18356,3 +18356,17 @@ restored.
 `judge requests: none`; system in replay exit 0, 24 passed, 0 failed, 0
 skipped, its replayed-models line unchanged.
 
+## 2026-12-07: the timeout lines print once collection finishes, for a graded selection
+
+**What was wrong.** Section 7.15.12 said the consumer prints the timeout lines
+from `pytest_report_header`. That hook runs before collection, and `--engine`
+carries a default, so a preconditions-only run would have named an engine it
+never contacts.
+
+**What changed.** Section 7.15.12 and runbook 6.7 name
+`pytest_collection_finish` and a selection holding a graded case, which is
+what the case repository's conftest does. The task "The timeout in force is
+logged" is closed: the case repository prints the lines, with case 115919.
+
+**Verified.** Unit exit 0, 1291 passed, 0 failed, 0 skipped.
+

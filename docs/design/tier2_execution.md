@@ -2265,7 +2265,7 @@ reaches each request through the plans the consumer builds (section 7.15.7)
 and nothing printed it, so a run on a stale roster looked like any other.
 
 **So every graded band and debug run opens with one line per role**, printed
-in the run's header and logged at `INFO`:
+once collection finishes and logged at `INFO`:
 
 ```
 candidate: openai gpt-6-astra, live, timeout 120.0 s
@@ -2285,7 +2285,9 @@ Which models made the fixtures it replays is the closing statement of section
 7.16.3.
 
 **`execution/timeout_in_force.py` builds the lines and the consumer's conftest
-prints them** from `pytest_report_header`. The harness runs no band and names
+prints them** from `pytest_collection_finish`, and only where the selection
+holds a graded case: `--engine` carries a default, so a preconditions-only run
+would otherwise name an engine it never contacts. The harness runs no band and names
 no single engine, so its own conftest prints none; its unit cases check the
 lines.
 

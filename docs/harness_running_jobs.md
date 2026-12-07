@@ -627,16 +627,16 @@ another model, so a regression run never mixes two models' answers.
 
 ### 6.7 A run states the timeout in force at its start and its request durations at its close
 
-**A consumer's graded run opens with one line per role** in its header
-(`tier2_execution.md` section 7.15.12):
+**A consumer's graded run opens with one line per role**, printed once
+collection finishes (`tier2_execution.md` section 7.15.12):
 
 ```
 candidate: openai gpt-6-astra, live, timeout 120.0 s
 judge: gemini gemini-4-carbon, live, timeout 600.0 s
 ```
 
-A replayed role reads `replay, no request sent`. The harness's own runs name
-no engine and print neither line.
+A replayed role reads `replay, no request sent`. A preconditions-only run
+prints neither line, and nor do the harness's own runs, which name no engine.
 
 **Every run closes with the durations of the requests it sent**, after the
 counts (section 7.15.13):
