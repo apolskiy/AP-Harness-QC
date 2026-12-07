@@ -3,13 +3,15 @@
 """Tallies the models a run's replayed recordings and judgements came from, and states them.
 
 Created: 2026-12-06
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 This file contains ``note_replayed``, which the replay store calls for each
 recording or judgement it replays, with the model that made it and the model
 the run names; ``replayed_model_lines``, the closing lines stating the models
 per role with counts and a warning for each model differing from the one the
-run names; ``reset_replayed_models``; and the two role names.
+run names; ``forget_unit_case_replays``, which empties the tally after a unit
+case, whose synthetic replays are not the run's; ``reset_replayed_models``;
+and the two role names.
 
 **It runs at the end of every replay run.** Both repositories' conftests print
 the lines in their closing summary, after the band's result. A warning does
@@ -21,7 +23,7 @@ Specified by ``docs/design/tier2_execution.md`` section 7.16.3.
 
 import logging
 from collections import Counter
-from typing import Final
+from typing import Any, Final
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +76,23 @@ def replayed_model_lines() -> list[str]:
             logger.warning("%s", message)
             lines.append(f"WARNING {message}")
     return lines
+
+
+def forget_unit_case_replays(item: Any) -> None:
+    """Empty the tally after a case marked ``unit``, and keep it after any other.
+
+    A unit case replays synthetic fixtures under made-up model names, which
+    say nothing about the run. Both repositories' conftests call this from
+    ``pytest_runtest_teardown``. Design: ``tier2_execution.md`` section 7.16.3.
+
+    Args:
+        item (Any): The collected case finishing.
+
+    Returns:
+        None
+    """
+    if item.get_closest_marker("unit") is not None:
+        _TALLY.clear()
 
 
 def reset_replayed_models() -> None:

@@ -29,6 +29,22 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### A unit case's replays no longer reach the closing lines, 2026-12-07
+
+**Why.** Unit cases replay synthetic fixtures under made-up model names, and
+the replayed-models tally kept what they left. Which cases ran last decided
+what a unit run printed, so the windows unit job of one gate printed two lines
+its ubuntu job did not, and a case replaying across models could leave a false
+warning behind.
+
+**What changed.**
+- `execution.replayed_models.forget_unit_case_replays` empties the tally after
+  a case marked `unit`; the harness conftest calls it from
+  `pytest_runtest_teardown`, and a consumer's conftest calls it the same way.
+- `tier2_execution.md` section 7.16.3 and `harness_running_jobs.md` section
+  6.6; requirement `MQC_REQ_HAR_EXE_0172` restated; cases 460073 and 460074.
+- README: 1307 instrument cases, from 1305.
+
 ### A replay ignores which model the roster names, and states the models it replayed, 2026-12-06
 
 **Why.** Every adapter writes the model into the request, and the request hash

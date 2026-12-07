@@ -94,7 +94,7 @@ from cmn.dependencies import (
 )
 from execution.adapters.registry import credential_variables
 from execution.preflight import served_facts
-from execution.replayed_models import replayed_model_lines
+from execution.replayed_models import forget_unit_case_replays, replayed_model_lines
 from ingestion.cases import build_case_id
 from ingestion.schemas import EvaluationCase, GoldenRuleSet, Rubric, TaskDataSet
 from tests.execution.wire_doubles import PLANTED_KEY, WIRE_ENGINES
@@ -287,6 +287,20 @@ def pytest_assertion_pass(item: pytest.Item, lineno: int, orig: str, expl: str) 
     """
     del expl
     record_assertion(item, lineno, orig)
+
+
+def pytest_runtest_teardown(item: pytest.Item) -> None:
+    """Drop a unit case's replays from the tally the closing lines read.
+
+    Design: ``tier2_execution.md`` section 7.16.3.
+
+    Args:
+        item (pytest.Item): The test finishing.
+
+    Returns:
+        None
+    """
+    forget_unit_case_replays(item)
 
 
 @pytest.hookimpl(hookwrapper=True)

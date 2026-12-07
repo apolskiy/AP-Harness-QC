@@ -617,6 +617,10 @@ WARNING replayed 177 judgements made by gemini-4-argon; this run names gemini-4-
 **A warning never changes the outcome.** The replay measured what it exists to
 measure; the warning says what it did not.
 
+**A unit run prints none of these lines.** Unit cases replay synthetic
+fixtures of their own, and those are dropped after each case, so the lines
+appear on system and graded replay runs only.
+
 **A live run still treats another model's recording as a gap.** `--fill-gaps`
 sends it again, and recording an observation retires its siblings recorded by
 another model, so a regression run never mixes two models' answers.

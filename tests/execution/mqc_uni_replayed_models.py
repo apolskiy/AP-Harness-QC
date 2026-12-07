@@ -3,7 +3,7 @@
 """Unit cases for the closing lines naming the models a replay run replayed.
 
 Created: 2026-12-06
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 Its cases check :mod:`execution.replayed_models`: each replayed recording and
 judgement is tallied by the model that made it, the closing lines state the
@@ -27,6 +27,8 @@ Specified by ``docs/design/tier2_execution.md`` section 7.16.3.
 #   460070  a_replay_whose_models_all_match_writes_no_warning
 #   460072  a_requestless_recording_counts_under_the_named_model
 #   460071  the_closing_summary_prints_the_replayed_models
+#   460073  a_unit_case_leaves_no_replayed_models_behind
+#   460074  a_system_case_keeps_its_replayed_models
 # ------------------------------------------------------------ end of cases
 
 import logging
@@ -41,7 +43,7 @@ from execution import replayed_models
 from execution.adapters.claude import ClaudeAdapter
 from execution.replay import FixtureKey, replay_fixture
 from ingestion.cases import EvaluationCase
-from tests.execution.model_recording_support import record_under, replay_under
+from tests.execution.model_recording_support import marked_item, record_under, replay_under
 
 pytestmark = pytest.mark.unit
 
@@ -208,3 +210,48 @@ class TestMQCReplayedModels:
         assert f"replayed candidate recordings: {_PREVIOUS} (1)" in written, written
         warned = "WARNING replayed 1 candidate recordings"
         assert any(line.startswith(warned) for line in written), written
+
+    def MQC_EXE_UNI_460073_a_unit_case_leaves_no_replayed_models_behind(
+        self, minimal_case: EvaluationCase, tmp_path: Path
+    ) -> None:
+        """The harness conftest's teardown empties the tally after a unit case.
+
+        Steps:
+            1. Replay one recording made by the previous model under the
+               current one, as a unit case's synthetic fixture does.
+            2. Tear down a case marked ``unit`` through the harness conftest.
+               Verify the closing lines are empty, no warning among them.
+
+        Args:
+            minimal_case (EvaluationCase): The case.
+            tmp_path (Path): The fixture root.
+
+        Returns:
+            None
+        """
+        replay_under(tmp_path, minimal_case, _PREVIOUS, _CURRENT, 1)
+        conftest.pytest_runtest_teardown(marked_item("unit"))
+        lines = replayed_models.replayed_model_lines()
+        assert not lines, f"a unit case's replays reached the closing lines: {lines}"
+
+    def MQC_EXE_UNI_460074_a_system_case_keeps_its_replayed_models(
+        self, minimal_case: EvaluationCase, tmp_path: Path
+    ) -> None:
+        """The same teardown keeps the tally after a system case.
+
+        Steps:
+            1. Replay two recordings made by the current model.
+            2. Tear down a case marked ``system`` through the harness conftest.
+               Verify the closing line still states both.
+
+        Args:
+            minimal_case (EvaluationCase): The case.
+            tmp_path (Path): The fixture root.
+
+        Returns:
+            None
+        """
+        replay_under(tmp_path, minimal_case, _CURRENT, _CURRENT, 2)
+        conftest.pytest_runtest_teardown(marked_item("system"))
+        lines = replayed_models.replayed_model_lines()
+        assert lines == [f"replayed candidate recordings: {_CURRENT} (2)"], lines

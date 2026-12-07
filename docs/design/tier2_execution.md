@@ -2347,6 +2347,14 @@ WARNING replayed 177 judgements made by gemini-4-argon; this run names gemini-4-
 the warning says that the regression run has not yet measured the current
 model.
 
+**A unit case leaves nothing in the tally.** Unit cases replay synthetic
+fixtures of their own, under made-up model names, so the tally is emptied
+after each case marked `unit`, by `forget_unit_case_replays` from each
+conftest's `pytest_runtest_teardown`. A unit run prints no lines; a system or
+graded replay run states what its cases replayed. Until 2026-12-07 the tally
+kept what unit cases left, and gate run 47748123360's windows unit job printed
+two lines its ubuntu job did not, the difference being the random case order.
+
 #### 7.16.4 A judge model change is caught by calibration
 
 **Section 7.4.4 relied on stale judgements to stop a replaced judge's scores
@@ -2391,6 +2399,8 @@ Each case's category is in the inventory, section 10.
 | `460070` | A replay run whose replayed models all match writes no warning |
 | `460071` | The harness's closing summary prints the lines, which a consumer's conftest prints by calling the same function |
 | `460072` | A recording stored without its request, so compared exactly, is counted under the model the run names and never under the version served |
+| `460073` | The harness conftest's teardown empties the tally after a unit case, so a unit run prints no lines |
+| `460074` | The same teardown keeps the tally after a system case, so a system or graded run states its models |
 
 Requirements: `MQC_REQ_HAR_EXE_0170` (sections 7.16.1 and 7.16.5),
 `MQC_REQ_HAR_EXE_0171` (section 7.16.2), `MQC_REQ_HAR_EXE_0172`
@@ -3817,6 +3827,8 @@ the twenty-first check and any fifth engine are in the partition
 | `460070` | B | `a_replay_whose_models_all_match_writes_no_warning` (7.16.3) |
 | `460071` | P | `the_closing_summary_prints_the_replayed_models` (7.16.3) |
 | `460072` | B | `a_requestless_recording_counts_under_the_named_model` (7.16.3) |
+| `460073` | N | `a_unit_case_leaves_no_replayed_models_behind` (7.16.3) |
+| `460074` | P | `a_system_case_keeps_its_replayed_models` (7.16.3) |
 
 #### 10.1.0 The twenty-first conformance check, and why it is not in `1138xx`
 
@@ -3916,7 +3928,7 @@ nothing. Each case leaves exactly one mechanism able to catch it.
 
 Its failure means the canonical shape does not hold across adapters, so every downstream evaluator result would be comparing responses that were never made comparable. Dependents do not execute.
 
-**Inventory: 342 cases, 153 negative, 167 positive, 22 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
+**Inventory: 344 cases, 154 negative, 168 positive, 22 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
 
 ## 11. Traceability
 

@@ -3,11 +3,12 @@
 """Recordings and judgements made under a named model, for the replay-across-models cases.
 
 Created: 2026-12-06
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 This file contains ``record_under``, which records one claude observation of a
 case as composed for a given model; ``replay_under``, which records
 observations under one model and replays them under another;
+``marked_item``, a stand-in for a case carrying one layer marker;
 ``judge_request`` and ``record_judgement_under``, which build a judge request
 and record its judgement as composed for a given judge model;
 ``forbid_dispatch`` and ``counted_dispatch``, which make an adapter's
@@ -19,7 +20,8 @@ them. Specified by ``docs/design/tier2_execution.md`` section 7.16.
 """
 
 from pathlib import Path
-from typing import Any, Final
+from types import SimpleNamespace
+from typing import Any, Final, Optional
 
 from evaluation.isolation import JudgeRequest
 from execution.adapters.claude import ClaudeAdapter
@@ -89,6 +91,30 @@ def replay_under(
             root, FixtureKey(case.case_id, "claude", observation),
             ClaudeAdapter(named).compose_request(case),
         )
+
+
+def marked_item(marker: str) -> SimpleNamespace:
+    """Return a stand-in for a collected case carrying one layer marker.
+
+    Args:
+        marker (str): The marker it carries, ``unit`` or ``system``.
+
+    Returns:
+        SimpleNamespace: An item whose ``get_closest_marker`` finds that
+        marker and no other.
+    """
+    def closest(name: str) -> Optional[str]:
+        """Return the marker's name when asked for it.
+
+        Args:
+            name (str): The marker asked for.
+
+        Returns:
+            Optional[str]: ``name`` when it is the item's marker, else None.
+        """
+        return name if name == marker else None
+
+    return SimpleNamespace(get_closest_marker=closest, nodeid=f"tests/{marker}::case")
 
 
 def judge_request(instruction: str = "Score the response against the rubric.") -> JudgeRequest:

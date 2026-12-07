@@ -18292,3 +18292,35 @@ record it. The manual-only CI re-judge option is held for later.
 passed, 0 failed, 0 skipped; system in replay exit 0, 24 passed, 0 failed, 0
 skipped, its closing line `replayed candidate recordings: gemini-4-carbon
 (12), claude-opus-5-5 (4), grok-4.7 (3), gpt-6-astra (3)` and no warning.
+
+## 2026-12-07: a unit case's replays no longer reach the closing lines
+
+**What was wrong.** A) Gate run 47748123360 at `4164813` printed
+`replayed candidate recordings: claude-opus-5-5 (2)` and `replayed
+judgements: gemini-2.5-flash (4)` from its windows unit job and nothing from
+its ubuntu one. B) The tally is per process and unit cases replay synthetic
+fixtures into it; only `mqc_uni_replayed_models.py` emptied it around its own
+cases, so what was left depended on the random case order, and 460057 running
+last would have left a false warning.
+
+**The ruling.** Asked how to fix it, the owner chose "Reset after each unit
+case": a unit run prints no lines, and system and graded replay runs state
+theirs.
+
+**What changed.** `forget_unit_case_replays` in `execution/replayed_models.py`,
+called from a new `pytest_runtest_teardown` in `conftest.py`; section 7.16.3,
+runbook 6.6, requirement 0172 restated, cases 460073 and 460074.
+
+**Written failing first.** With a teardown hook that kept the tally, 460073
+failed on its own assertion, listing the leftover line and its `WARNING`;
+460074 passed, pinning that a system case keeps its tally.
+
+**Digressions the user spotted, and the fix.** The user sent the gate's runs,
+and reading their logs found the leak; I had checked the system lines on my
+machine and not the unit run's closing lines.
+
+**Verified.** pylint over Gate 1's paths exit 0 at 10.00/10; unit exit 0,
+1279 passed, 0 failed, 0 skipped, three runs in random order, none printing a
+replayed-models line; system in replay exit 0, 24 passed, 0 failed, 0
+skipped, its closing line naming the four engines' models and no warning.
+
