@@ -18370,3 +18370,25 @@ logged" is closed: the case repository prints the lines, with case 115919.
 
 **Verified.** Unit exit 0, 1291 passed, 0 failed, 0 skipped.
 
+## 2026-12-07: a live on-demand run keeps its artifact 90 days
+
+**What was wrong.** A) `debug-failures-on-demand.yml` and
+`diagnose-on-demand.yml` kept every artifact 14 days. B) A live run's request
+timings live only in that artifact, and the case repository's collector,
+written the same day, reads them from there within 90 days.
+
+**The ruling.** The owner ruled live debug artifacts kept 90 days, and a
+dispatched collector in the case repository for runs already made. This
+repository stays result-free: it commits no timings and takes no
+`commit_timings` input.
+
+**What changed.** Retention `${{ inputs.mode == 'live' && 90 || 14 }}` on
+both uploads; `short_lived_live_uploads` in `cmn/workflow_standards.py`;
+case 400011 in the new `tests/cmn/mqc_uni_artifact_retention.py`, the file
+name chosen by the owner because `mqc_uni_metadata.py` sat at 875 lines;
+requirement 0274; section 7.3.1.
+
+**Injection.** Each upload set back to 14 failed 400011, and dropping the
+live-mode filter from the check failed it too, on the planted replay-only
+workflow. All restored.
+

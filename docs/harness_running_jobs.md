@@ -225,7 +225,7 @@ Full regression on a1b2c3d
 | `mqc-reports-system-none-replay-<os>` | Gate 3, per platform | 90 days |
 | `mqc-reports-regress-<engine>-replay-<os>` | `regress-harness-on-branch` | 90 days |
 | `mqc-reports-consumer-<name>-none-replay` | The consumer fan-out | 90 days |
-| `scratch-debug-<run id>`, `scratch-diagnose-<run id>` | The on-demand workflows | 14 days |
+| `scratch-debug-<run id>`, `scratch-diagnose-<run id>` | The on-demand workflows | 90 days live, 14 days replay (`harness_ci_pipeline.md` section 7.3.1) |
 
 **`mqc-reports-` is the durable prefix and `scratch-` is not.** Artifacts from a
 debug or diagnostic run are excluded from the record, and **those runs yield no

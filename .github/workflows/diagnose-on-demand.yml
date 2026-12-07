@@ -174,7 +174,9 @@ jobs:
         with:
           name: scratch-diagnose-${{ github.run_id }}
           path: diagnostic-artifacts/
-          retention-days: 14
+          # A live run's request timings are collected from here, so it is
+          # kept 90 days (harness_ci_pipeline.md section 7.3.1).
+          retention-days: ${{ inputs.mode == 'live' && 90 || 14 }}
 
       # The summary OPENS BY SAYING WHAT THE RUN IS NOT, then says what it was,
       # then the results.

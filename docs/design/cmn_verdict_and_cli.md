@@ -4165,8 +4165,9 @@ Categories: **P** positive, **N** negative, **B** boundary.
 | `400008` | P | `the_exchange_report_carries_every_attempt` (5.5, tier2 7.15) |
 | `400009` | N | `a_case_whose_every_request_failed_attaches_its_exchanges` (5.5.1) |
 | `400010` | N | `a_credential_anywhere_in_an_exchange_is_redacted` (5.5.1) |
+| `400011` | N | `a_live_debug_upload_kept_under_90_days_is_reported` (ci_pipeline 7.3.1) |
 
-**Inventory: 577 cases, 344 negative, 173 positive, 60 boundary.** A retired identifier is listed struck through rather than removed, with its date and the reason in its own row, so a reader of stored history can resolve it; the rows are not counted here, because a count restated apart from the rows went stale (it said eight on 2026-11-09, against 27 struck-through rows). The total covers both tables: the `UNI` cases in section 10 and the three `SYS` cases in section 11, as tier 2 carries its two tables under one figure.
+**Inventory: 578 cases, 345 negative, 173 positive, 60 boundary.** A retired identifier is listed struck through rather than removed, with its date and the reason in its own row, so a reader of stored history can resolve it; the rows are not counted here, because a count restated apart from the rows went stale (it said eight on 2026-11-09, against 27 struck-through rows). The total covers both tables: the `UNI` cases in section 10 and the three `SYS` cases in section 11, as tier 2 carries its two tables under one figure.
 
 **The code excerpt guards moved to `AP-Model-QC` on 2026-09-23.** They read files the case repository owns, so a harness check asserting against them was a cross-boundary dependency that only became visible when the boundary became real. `DESIGN.md` section 5.1 records what that cost to find.
 

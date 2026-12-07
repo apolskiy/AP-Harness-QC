@@ -1454,6 +1454,28 @@ JUnit XML and Allure raw results, per `testing-standards.md` section 5. No bespo
 
 90 days, GitHub's maximum for public repositories. This is why durable history depends on something outside this repository collecting artifacts, and why the project does not attempt its own history store.
 
+#### 7.3.1 A live on-demand run keeps its artifact 90 days, so its request timings can be collected
+
+Added 2026-12-07. `debug-failures-on-demand.yml` and `diagnose-on-demand.yml`
+kept every artifact 14 days. **A run in `live` mode now keeps its artifact 90
+days** and a replay run keeps 14, the retention chosen from the `mode` input.
+
+**The reason is the request timings.** Each live attempt's duration is in the
+run's exchange reports (`tier2_execution.md` section 7.15.8), and the case
+repository's collector reads them from this repository's artifacts and commits
+them on its own side. **This repository commits no timings and writes into no
+consumer**: the collector's reading is the read-only consumption section 7
+publishes the artifacts for, and section 7.3 is unchanged.
+
+**The retention is one expression**, `${{ inputs.mode == 'live' && 90 || 14 }}`,
+on every upload of an on-demand workflow offering `live` as a `mode`.
+`cmn.workflow_standards.short_lived_live_uploads` reports an upload whose
+retention is neither that expression nor 90.
+
+| Case | Category | Asserts |
+|---|---|---|
+| `400011` | N | Every upload of this repository's on-demand workflows offering `live` keeps a live run's artifact 90 days, and an upload keeping 14 whatever the mode, or naming no retention, is reported with its workflow and job |
+
 ### 7.4 The report is generated and published, and the artifact stays the contract
 
 Added 2026-10-24 at the project owner's ruling, with the reason the ruling

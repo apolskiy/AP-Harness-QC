@@ -3,7 +3,7 @@
 """Workflow standards checks, what the CI definitions must hold, checked before a push.
 
 Created: 2026-10-04
-Last updated: 2026-11-19
+Last updated: 2026-12-07
 
 This file contains ``uncapped_spending_steps``, which reports a workflow step
 that can spend on a provider and names no ``--max-spend`` ceiling above zero,
@@ -11,7 +11,9 @@ in the workflow or through a local composite action it calls;
 ``pylint_invocations`` and ``disagreeing_pylint_invocations``, which report a
 pylint command differing from its copies; ``duplicate_yaml_keys``;
 ``engine_list_gaps``, a workflow engine list disagreeing with the roster;
-and ``unoffered_credentials``, a live-capable workflow missing a credential.
+``unoffered_credentials``, a live-capable workflow missing a credential; and
+``short_lived_live_uploads``, an on-demand upload keeping a live run's
+artifact under 90 days.
 
 Precondition cases in both repositories call these with their own root, so a
 workflow defect fails the unit layer locally instead of surfacing in CI.
@@ -89,6 +91,10 @@ _EVERY_BRANCH: Final[str] = "**"
 # which is what makes it a debug workflow (harness_ci_pipeline.md section 2).
 _ON_DEMAND_SUFFIX: Final[str] = "-on-demand.yml"
 _UPLOAD_ACTION: Final[str] = "actions/upload-artifact"
+# Design: harness_ci_pipeline.md section 7.3.1.
+_LIVE_RETENTIONS: Final[frozenset[str]] = frozenset({
+    "90", "${{ inputs.mode == 'live' && 90 || 14 }}",
+})
 
 # A run withholding the judge, written literally, and the input value a debug
 # workflow offers to ask for one (tier3_evaluation.md section 5A.5.3).
@@ -631,6 +637,38 @@ def unoffered_credentials(root: Path, variables: Iterable[str]) -> list[str]:
                 f"{missing} from secrets, so a live run of that engine refuses "
                 f"at preflight"
             )
+    return problems
+
+
+def short_lived_live_uploads(root: Path) -> list[str]:
+    """Report every upload of a live-capable on-demand workflow keeping a live run under 90 days.
+
+    A workflow is read when its cadence is ``on-demand`` and a ``mode`` input
+    offers ``live``. Each ``actions/upload-artifact`` step's ``retention-days``
+    must be 90 or the expression giving 90 on a live run and 14 on a replay.
+
+    Design: ``harness_ci_pipeline.md`` section 7.3.1.
+
+    Args:
+        root (Path): The repository root.
+
+    Returns:
+        list[str]: One entry per offending upload, naming the workflow, the
+        job and the retention it declares. Empty when every one keeps 90 days.
+    """
+    problems: list[str] = []
+    for workflow in sorted((root / ".github" / "workflows").glob(f"*{_ON_DEMAND_SUFFIX}")):
+        definition = yaml.safe_load(workflow.read_text(encoding="utf-8")) or {}
+        if not _offers_live_mode(definition):
+            continue
+        for job_name, job in (definition.get("jobs") or {}).items():
+            for step in (job or {}).get("steps") or []:
+                if not str(step.get("uses", "")).startswith(_UPLOAD_ACTION):
+                    continue
+                retention = str((step.get("with") or {}).get("retention-days", "")).strip()
+                if retention not in _LIVE_RETENTIONS:
+                    problems.append(f"{workflow.name} job {job_name} keeps its artifact "
+                                    f"{retention or 'the repository default'} days on a live run")
     return problems
 
 

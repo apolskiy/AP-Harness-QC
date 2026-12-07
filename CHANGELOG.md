@@ -29,6 +29,23 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### A live on-demand run keeps its artifact 90 days, 2026-12-07
+
+**Why.** A live run of `debug-failures-on-demand.yml` or
+`diagnose-on-demand.yml` kept its artifact 14 days, and the request timings
+in it expired before the case repository's collector could read them.
+
+**What changed.**
+- Both workflows keep the artifact 90 days on a live run and 14 on a replay,
+  chosen from the `mode` input.
+- `cmn.workflow_standards.short_lived_live_uploads` reports an upload of a
+  live-capable on-demand workflow keeping fewer days, asserted by
+  `MQC_CMN_UNI_400011` in `tests/cmn/mqc_uni_artifact_retention.py`, for
+  requirement `MQC_REQ_HAR_CMN_0274`.
+- `harness_ci_pipeline.md` section 7.3.1; `harness_running_jobs.md`
+  retention table.
+- README: 1320 cases, from 1319, and 486 requirements, from 485.
+
 ### A run states the timeout in force at its start and its request durations at its close, 2026-12-07
 
 **Why.** A band's log named no timeout, so a request ending at its deadline

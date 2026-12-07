@@ -183,6 +183,7 @@ modules:
   tests/cmn/mqc_uni_traceability.py: Governance and traceability
 
   # The rules every file in the repository keeps.
+  tests/cmn/mqc_uni_artifact_retention.py: Project standards
   tests/cmn/mqc_uni_branch_policy.py: Project standards
   tests/cmn/mqc_uni_consumer_regression.py: Project standards
   tests/cmn/mqc_uni_credentials.py: Project standards

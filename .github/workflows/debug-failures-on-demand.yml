@@ -143,7 +143,9 @@ jobs:
           # depend on a negative match.
           name: scratch-debug-${{ github.run_id }}
           path: debug-artifacts/
-          retention-days: 14
+          # A live run's request timings are collected from here, so it is
+          # kept 90 days (harness_ci_pipeline.md section 7.3.1).
+          retention-days: ${{ inputs.mode == 'live' && 90 || 14 }}
 
       # THE SUMMARY REPORTS THE PASS COUNT RATHER THAN A VERDICT, because a test
       # that passed six times in ten has not passed. Reporting green because the
