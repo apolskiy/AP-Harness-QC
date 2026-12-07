@@ -788,6 +788,7 @@ Splitting needs no encoding at all, because both halves are identifiers this har
 |---|---|
 | Hash matches | Replay the stored response |
 | Hash differs | `QC_HARNESS_FIXTURE_STALE`, skip, naming the case |
+| Hash differs only in the model the request names | Replay, and warn (section 7.16) |
 | No fixture found, or one that cannot be read | `QC_HARNESS_ARTIFACT_MISSING`, skip, naming the case and the file (section 7.6.2) |
 
 Locating by identity keeps fixtures findable; verifying by hash keeps them honest. Without the hash, changing prompt composition would silently replay a recorded answer to a **different question**, which is the same class of corruption as an unmarked replay (A6) and harder to notice.
@@ -835,18 +836,19 @@ of replay.
 |---|---|---|
 | Key | `case_id`, `engine`, `observation_index` | `case_id`, **`judge_engine`**, `observation_index` |
 | Hash over | The composed request | The composed **judge** request |
-| Also stale when | | **The judge model differs** |
+| Also stale when | | ~~The judge model differs~~, retired 2026-12-06 (section 7.16) |
 
-The composed judge request already carries the case, the rubric and the
-candidate material, so hashing it covers every input except one: **who judged**.
-A rubric edit, a different candidate response and a reworded prompt all change
-the hash. A judge model change does not, because the model is not part of the
-request, so it is stored alongside and compared separately.
+The composed judge request carries the case, the rubric and the candidate
+material, so a rubric edit, a different candidate response and a reworded
+prompt all change the hash.
 
-**Two stale reasons are reported separately** because the operator response
-differs. A hash mismatch means the question changed and the score answers a
-different one. A model mismatch means the question is the same and the
-instrument is not.
+**Superseded 2026-12-06 by section 7.16.** This section said the judge model is
+not part of the judge request and compared it separately, reporting a model
+mismatch as stale because "the question is the same and the instrument is
+not". The model is part of the request, and since section 7.16 a replay
+compares the request under the recorded judge model and warns on a different
+one. `load_judgement` keeps both comparisons for the live fill, which still
+re-judges it.
 
 #### 7.4.3 A missing judgement is a skip, never a live call
 
@@ -874,6 +876,11 @@ Without that, judgements would rot silently: a provider could update the judge
 overnight and the suite would keep replaying scores from an instrument that had
 been replaced, reporting a stable verdict that measured nothing current. **The
 probe is what makes replay safe, and it had to come first.**
+
+**Since 2026-12-06 a replay keeps replaying a replaced judge's judgements, and
+says so** (section 7.16.3). That is safe because a replay gate is a machinery
+check rather than a measurement, and the regression run that measures refuses
+an uncalibrated judge (section 7.16.4).
 
 
 
@@ -1463,6 +1470,11 @@ gap means the same thing here as everywhere else.
 `MQC_EXE_UNI_113213` asserts that a recorded observation is not dispatched again
 and a stale one is.
 
+**A fixture recorded by another model is a gap here and only here.** Since
+2026-12-06 a replay replays it, so a fill reads the recorded model as well and
+dispatches again where it differs from the model the run sends to (section
+7.16.2).
+
 
 #### 7.10.3 The judge half, added 2026-09-29
 
@@ -1678,7 +1690,9 @@ Added 2026-10-12, after pruning the same thing by hand three times in one day.
 
 **A pair answers one request.** The fixture key is the pair and the observation
 index, and the request is composed from the task and the engine, so every
-observation under a pair must carry the same hash. Section 4.9.2.1 reads the
+observation under a pair must carry the same hash. **And, since 2026-12-06,
+the same model**: a sibling recorded by another model is retired as well,
+because a replay no longer reads the model as staleness (section 7.16.2). Section 4.9.2.1 reads the
 pair as one population: three observations, escalating to five on a
 disagreement.
 
@@ -2238,6 +2252,149 @@ the timings file saw it. It now attaches them wherever a request was sent, so
 `failures` lists such a case with its request and reproduction.
 
 Cases `460045` to `460055`. Requirement: `MQC_REQ_HAR_EXE_0165`.
+
+### 7.16 A replay does not depend on which model the roster names
+
+Added 2026-12-06 at the project owner's ruling. **What was wrong:** a
+roster change that moved an engine or a judge to a new model turned every
+replay gate red, with no change to a case or to this harness, and only a paid
+live run turned them green again. **Why:** every adapter writes the model into
+the composed request, so the request hash moved with the model name, and
+`load_judgement` compared the judge model a second time. A machinery check
+(`replay -> replay`) proves that the harness and the cases handle a known
+response and a known judgement correctly; a response recorded by the previous
+model proves that as well as one recorded by the current model. **Which model
+answered matters when the model is measured**, and the regression run
+(`live -> live`) is what measures it.
+
+**The rule: the model name is left out of what a replay compares, and
+everything else stays in.** A change to the question still makes a fixture
+stale: the prompt, a rule, a rubric, a system instruction, or a request setting
+such as the effort level or the token ceiling (sections 5A.1 and 7.2).
+
+#### 7.16.1 The current request is hashed under the model that answered
+
+**The hash function does not change.** Before comparing, a replay puts the
+recorded model into the current composed request in place of the roster's and
+hashes that. The question it answers is whether today's request, sent to the
+model that answered, would be the request that was sent.
+
+| Fixture | The model put in place | Read from |
+|---|---|---|
+| A recording | The model the stored request named | `request.model`, never `resolved_model`, which names the version served and may differ from the name sent |
+| A judgement | The judge model recorded beside it | `judge_model` |
+
+**Leaving the model out of the hash was rejected.** It changes the stored hash
+of every fixture, so every recording and judgement would read stale on the
+first run after the change and would need a one-time rewrite. A judgement
+stores its prompt and not its composed request, so its new hash could not be
+computed without the case's reply schema, which the case repository owns.
+Substitution leaves every stored hash valid and needs no rewrite.
+
+**Every adapter writes the model under a top-level `model` key**, in the
+candidate request and the judge request alike. A composed request without one
+is refused with `QC_HARNESS_PARSER_ERROR`, because substituting into a request
+that names its model somewhere else would compare a request that was never
+sent.
+
+**Section 7.4.2 stated the judge model is not part of the judge request, and
+it is.** Every adapter's `compose_judgement` writes it, so the hash already
+moved with the judge model and the separate `judge_model` comparison checked
+the same fact twice.
+
+**Two loads, one per mode.** `replay_fixture` and `replay_judgement` compare
+under the recorded model and are what a replay calls. `load_fixture` and
+`load_judgement` keep their exact comparison, the judge model included, and are
+what a live fill calls, which is what makes another model's fixture a gap there
+(section 7.16.2).
+
+#### 7.16.2 A live fill still treats another model's fixture as a gap
+
+**A live run is the measurement, so there the model matters.** Under
+`--fill-gaps` a fixture recorded by a model other than the one the run sends to
+is a gap and is dispatched again, for the candidate and for the judge alike. A
+re-judge after a judge change, or a re-record after a model change, therefore
+still replaces every fixture the previous model made.
+
+**Recording an observation retires its pair's siblings recorded by another
+model** (section 7.14). Without it a pair recorded partly by one model and
+partly by the next would replay as one case measured by two models.
+
+| Mode | A fixture recorded by another model |
+|---|---|
+| `replay` | Replays, and the run warns (section 7.16.3) |
+| `live` with `--fill-gaps` | A gap: dispatched and re-recorded |
+| `live` recording an observation | Its siblings by another model are retired |
+
+#### 7.16.3 Every replay states the models it replayed, and warns on a difference
+
+**A replay run states, at its end, the models whose recordings and judgements
+it replayed**, with a count for each, one line per role:
+
+```
+replayed candidate recordings: gemini-4-carbon (177)
+replayed judgements: gemini-4-argon (177)
+```
+
+**Where a replayed model differs from the one the run names, it also warns**,
+stating both:
+
+```
+WARNING replayed 177 judgements made by gemini-4-argon; this run names gemini-4-carbon
+```
+
+**A warning and not a skip.** The replay measured what it exists to measure;
+the warning says that the regression run has not yet measured the current
+model.
+
+#### 7.16.4 A judge model change is caught by calibration
+
+**Section 7.4.4 relied on stale judgements to stop a replaced judge's scores
+being replayed as current.** That job belongs to calibration: a regression run
+refuses with `QC_HARNESS_JUDGE_UNCALIBRATED` until the calibration record covers
+the judge as it serves now (case repository `consumer_ci.md` section 7.9.3), so
+no judge grades a measurement before it is calibrated. A replay gate judges
+nothing live and needs no calibration; it warns, by section 7.16.3.
+
+#### 7.16.5 What a model needs differently is a code change, and stays in the request
+
+**No request setting is chosen per model.** The effort level, the token
+ceilings and a thinking level are adapter constants or run flags. When a new model needs different handling, the
+adapter changes, as it did when claude's effort default moved (section 5A.1).
+That changes the request, so the affected fixtures read stale and are
+re-recorded, which is right: the behaviour is model specific.
+
+**A model whose behaviour changes behind an unchanged request is invisible to
+every local check**, unit and replay alike, and the live run is what finds it.
+A false positive found there is fixed by changing the case, its rule or its
+rubric, which changes the request and re-records only that case.
+
+#### 7.16.6 Cases
+
+Each case's category is in the inventory, section 10.
+
+| Case | Asserts |
+|---|---|
+| `460057` | A recording whose request differs from today's only in its model replays |
+| `460058` | A recording whose request differs in anything else, a request setting included, is stale |
+| `460059` | The model put in place is the stored request's, not `resolved_model` |
+| `460060` | A judgement made by another judge model replays |
+| `460061` | A judgement whose prompt changed is stale whatever its judge model |
+| `460062` | A composed request with no top-level `model` key is refused |
+| `460063` | A live fill dispatches again a recording made by another model |
+| `460064` | A live fill keeps a recording made by the model it sends to |
+| `460065` | A live fill judges again a judgement made by another judge model |
+| `460066` | Recording an observation retires its siblings recorded by another model |
+| `460067` | Recording an observation keeps its siblings recorded by the same model |
+| `460068` | A replay run states the models it replayed, per role, with counts |
+| `460069` | A replay run warns when a replayed model differs from the one it names |
+| `460070` | A replay run whose replayed models all match writes no warning |
+| `460071` | The harness's closing summary prints the lines, which a consumer's conftest prints by calling the same function |
+| `460072` | A recording stored without its request, so compared exactly, is counted under the model the run names and never under the version served |
+
+Requirements: `MQC_REQ_HAR_EXE_0170` (sections 7.16.1 and 7.16.5),
+`MQC_REQ_HAR_EXE_0171` (section 7.16.2), `MQC_REQ_HAR_EXE_0172`
+(section 7.16.3).
 
 ## 8. Rate Limiting
 
@@ -3644,6 +3801,22 @@ the twenty-first check and any fifth engine are in the partition
 | `460053` | N | `a_credential_shaped_value_is_redacted_and_exits_3` (7.15.11) |
 | `460054` | N | `a_missing_or_empty_source_and_a_failed_fetch_exit_2` (7.15.11) |
 | `460055` | P | `json_carries_the_figures_the_text_prints` (7.15.11) |
+| `460057` | P | `a_recording_differing_only_in_its_model_replays` (7.16.1) |
+| `460058` | N | `a_recording_differing_in_anything_else_is_stale` (7.16.1) |
+| `460059` | P | `the_stored_requests_model_is_put_in_place_not_the_served` (7.16.1) |
+| `460060` | P | `a_judgement_by_another_judge_model_replays` (7.16.1) |
+| `460061` | N | `a_judgement_whose_prompt_changed_is_stale_whatever_its_model` (7.16.1) |
+| `460062` | N | `a_request_with_no_top_level_model_is_refused` (7.16.1) |
+| `460063` | N | `a_live_fill_sends_again_a_recording_by_another_model` (7.16.2) |
+| `460064` | P | `a_live_fill_keeps_a_recording_by_the_model_it_sends_to` (7.16.2) |
+| `460065` | N | `a_live_fill_judges_again_a_judgement_by_another_model` (7.16.2) |
+| `460066` | N | `recording_retires_siblings_recorded_by_another_model` (7.16.2) |
+| `460067` | P | `recording_keeps_siblings_recorded_by_the_same_model` (7.16.2) |
+| `460068` | P | `a_replay_states_the_models_it_replayed_per_role` (7.16.3) |
+| `460069` | N | `a_replay_warns_when_a_replayed_model_differs` (7.16.3) |
+| `460070` | B | `a_replay_whose_models_all_match_writes_no_warning` (7.16.3) |
+| `460071` | P | `the_closing_summary_prints_the_replayed_models` (7.16.3) |
+| `460072` | B | `a_requestless_recording_counts_under_the_named_model` (7.16.3) |
 
 #### 10.1.0 The twenty-first conformance check, and why it is not in `1138xx`
 
@@ -3743,7 +3916,7 @@ nothing. Each case leaves exactly one mechanism able to catch it.
 
 Its failure means the canonical shape does not hold across adapters, so every downstream evaluator result would be comparing responses that were never made comparable. Dependents do not execute.
 
-**Inventory: 326 cases, 146 negative, 160 positive, 20 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
+**Inventory: 342 cases, 153 negative, 167 positive, 22 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
 
 ## 11. Traceability
 

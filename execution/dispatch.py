@@ -3,7 +3,7 @@
 """Sends one case to one engine, live or from a recorded fixture, and returns what came back.
 
 Created: 2026-09-26
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 This file contains ``dispatch_case``, which composes the request for a case,
 replays the recorded observation or issues the request live, and returns a
@@ -55,6 +55,7 @@ from execution.replay import (
     hash_request,
     load_fixture,
     record_fixture,
+    replay_fixture,
 )
 from execution.gateway_timeout_retry import (
     DEFAULT_GATEWAY_RETRY_STEP_SEC,
@@ -687,9 +688,8 @@ def _replay_case(context: _CaseContext) -> DispatchOutcome:
     case_id = context.case.case_id
     engine = context.adapter.engine_name
     try:
-        stored = load_fixture(
-            context.plan.fixture_root, context.key, hash_request(context.request)
-        )
+        # UNDER THE MODEL THAT ANSWERED (design section 7.16.1).
+        stored = replay_fixture(context.plan.fixture_root, context.key, context.request)
     except (FixtureMissing, FixtureStale, FileNotFoundError, ValueError) as error:
         # THE STORE'S OWN EXCEPTIONS COME FIRST, and their absence here was the
         # defect: both inherit from Exception alone, so the handler never fired

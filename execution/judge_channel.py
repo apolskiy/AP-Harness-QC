@@ -3,7 +3,7 @@
 """The connection the LLM judge is called through, kept apart from the model under test.
 
 Created: 2026-09-26
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 This file contains :class:`JudgeChannel`, which owns one judge engine's
 adapter and connection, paces its own requests, and through ``invoke`` returns
@@ -82,6 +82,7 @@ from execution.replay import (
     hash_request,
     load_judgement,
     record_judgement,
+    replay_judgement,
 )
 
 logger = logging.getLogger(__name__)
@@ -347,7 +348,7 @@ class JudgeChannel:
             # would create the fail-open path section 7.9.1 says must not
             # exist: a replay run that quietly judges spends quota on every
             # pull request.
-            return self._stored_reply(key, request_hash)
+            return self._stored_reply(key, composed)
 
         if self._plan.fill_gaps and self._plan.fixture_root is not None:
             # THE SAME RULE THE CANDIDATE PATH USES. A judgement that loads
@@ -573,12 +574,14 @@ class JudgeChannel:
                     "judge", code, self._session.consecutive_failures, detail
                 )
 
-    def _stored_reply(self, key: JudgementKey, request_hash: str) -> dict[str, Any]:
-        """Return a recorded judgement, refusing a stale one.
+    def _stored_reply(self, key: JudgementKey, composed: Any) -> dict[str, Any]:
+        """Return a recorded judgement, compared under the judge model that made it.
+
+        Design: ``tier2_execution.md`` section 7.16.1.
 
         Args:
             key (JudgementKey): What to load.
-            request_hash (str): Hash of the request that would be sent now.
+            composed (Any): The judge request that would be sent now.
 
         Returns:
             dict[str, Any]: The stored reply.
@@ -586,11 +589,10 @@ class JudgeChannel:
         Raises:
             FixtureMissing: When none exists, which a replay run records as a
                 skip.
-            FixtureStale: When the request or the judge model has moved.
+            FixtureStale: When the request has moved in anything besides its
+                judge model.
         """
-        stored = load_judgement(
-            self._plan.fixture_root, key, request_hash, self._adapter.requested_model
-        )
+        stored = replay_judgement(self._plan.fixture_root, key, composed)
         return dict(stored.reply)
 
     @property

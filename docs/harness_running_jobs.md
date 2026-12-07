@@ -387,7 +387,7 @@ or once this one answers again.
 | `QC_HARNESS_GATEWAY_FAILURE` | **The path** | Yes | A proxy, CDN or egress rule failed, which may not be the provider |
 | `QC_HARNESS_ENGINE_UNREACHABLE` | **The path** | No | A redirect or connection failure. Check proxy, DNS, VPN |
 | `QC_HARNESS_ARTIFACT_MISSING` | Ours | No | A file the case reads is absent or unreadable; the message names its kind and path. A `recording` or `judgement`: record it, or run live. `QC_HARNESS_FIXTURE_MISSING` until 2026-11-17 |
-| `QC_HARNESS_FIXTURE_STALE` | Ours | No | The question or the instrument moved. Re-record |
+| `QC_HARNESS_FIXTURE_STALE` | Ours | No | The question or a setting moved. Re-record. A model change alone replays and warns, section 6.6 |
 | `QC_HARNESS_DEPENDENCY_UNMET` | The model's, one layer up | No | A prerequisite at the same or a higher priority failed or was skipped. Fix that one first |
 
 **The last three rows of the path group are worth separating in your head.** A
@@ -590,6 +590,36 @@ pytest -m "evaluator or tool or sec" --engine gemini --mode live --gateway-timeo
 ```
 
 The line runs unchanged in bash and PowerShell.
+
+### 6.6 A replay names the models it replayed, and warns when one differs
+
+**A replay ignores which model the roster names.** A recording or judgement
+whose request differs from today's only in its model replays, so a roster
+change no longer turns the gates red. Anything else that moved, a prompt, a
+rubric, a setting, still reads `QC_HARNESS_FIXTURE_STALE`
+(`tier2_execution.md` section 7.16).
+
+**Every replay run closes with the models it replayed**, one line per role,
+and a warning for each model that differs from the one the run names:
+
+```
+replayed candidate recordings: gemini-4-carbon (177)
+replayed judgements: gemini-4-argon (177)
+WARNING replayed 177 judgements made by gemini-4-argon; this run names gemini-4-carbon
+```
+
+| You see | It means | What to do |
+|---|---|---|
+| Lines and no warning | Everything replayed was made by the models the run names | Nothing |
+| A warning on candidate recordings | The gate checked the harness and the cases against the previous model's answers. **The current model is not measured** | A regression run measures it, live |
+| A warning on judgements | The judge model changed and the judgements are the previous judge's | Calibrate the new judge first; a regression run is refused until its calibration record covers it |
+
+**A warning never changes the outcome.** The replay measured what it exists to
+measure; the warning says what it did not.
+
+**A live run still treats another model's recording as a gap.** `--fill-gaps`
+sends it again, and recording an observation retires its siblings recorded by
+another model, so a regression run never mixes two models' answers.
 
 ---
 

@@ -18224,3 +18224,71 @@ the flag's value into `DispatchPlan` and `JudgementPlan`, with a case.
 
 **Verified.** pylint over Gate 1's paths exit 0 at 10.00/10; unit and system
 exit 0, 1285 passed, 0 failed, 0 skipped.
+
+## 2026-12-06: a replay ignores which model the roster names, and states the models it replayed
+
+**What was wrong.** A) Moving gemini's judge to `gemini-4-carbon` made every
+judgement stale in all four engines' replays, so each gate stayed red until a
+live re-judge had run, at about $0.30 a hidden-passage case. B) All four
+adapters write `"model"` at the top of the composed request, in
+`compose_request` and `compose_judgement`, and `hash_request` hashes the whole
+request, so a model change moves every hash; `load_judgement` also compared
+`judge_model` on its own. Design 7.4.2 said the model was not in the judge
+request, which was wrong.
+
+**The rulings.** The owner asked why a model change forces a re-record when
+"we are testing that harness and test cases work, unless there is model
+specific behavior". Then: "If there is model specific behavior, then yes";
+"Replay gate should always state which model recordings are replayed. And if
+it's different than current model, it should also log a warning about that
+stating current model and the replay model"; "calibration run is a must if
+judge model changes"; and "Live run is still required, and if there are false
+positives during live run, replay will not eliminate or catch them." Design
+approved with "go ahead with requirements and cases"; module names
+`execution/replayed_models.py`, `mqc_uni_replay_across_models.py`,
+`mqc_uni_replayed_models.py` and `model_recording_support.py` approved.
+
+**What changed.**
+- `execution/replay.py`: `replay_fixture` and `replay_judgement` hash today's
+  request with the recorded model put in place, `{**request, "model":
+  recorded}`, and compare with the stored hash, so nothing stored migrates.
+  `request_model` refuses a request with no top-level model as
+  `QC_HARNESS_PARSER_ERROR`. `load_fixture` and `load_judgement` keep the
+  exact comparison for the live fill, sharing `_checked_fixture`,
+  `_read_judgement` and the two refusal helpers.
+- `execution/replayed_models.py`, new: the tally, `replayed_model_lines` and
+  its warnings.
+- `execution/dispatch.py` `_replay_case` and `execution/judge_channel.py`
+  `_stored_reply` call the replay loads; `conftest.py` prints the lines.
+- Cases 460057 to 460072 in `mqc_uni_replay_across_models.py` and
+  `mqc_uni_replayed_models.py`, helpers in `model_recording_support.py`.
+- `tier2_execution.md` section 7.16 and pointers, `tier3_evaluation.md` 6.5,
+  `harness_running_jobs.md` 6.6, requirements 0170 to 0172.
+
+**Written failing first.** Against stubs keeping today's behaviour, an exact
+comparison and an empty tally, 8 failed on their own assertions (460057,
+460059, 460060, 460062, 460068 to 460071) and 7 passed: 460058 and 460061
+assert staleness that already held, and 460063 to 460067 pin the live fill and
+sibling retirement the exact loads already gave. Those seven are pins of
+behaviour the change must not break.
+
+**Found while building, and the fix.**
+- The first system run after the code warned that every recording was made by
+  `served-build-001`. Its fixtures store no request, and `replay_fixture` fell
+  back to `resolved_model`, the version served. An exact match means the
+  request named today's model, so it is counted under that. Case 460072 failed
+  first, naming `claude-current-20261201`, and passes with the fix.
+- My section 7.16.6 table repeated the categories, so the inventory check
+  counted 15 cases twice; the category column is gone and the table points to
+  section 10.
+- Section 7.16.5 named `--thinking` and `--judge-thinking`, which the harness
+  does not declare; the sentence no longer names flags.
+
+**Still to do.** The case repository's conftest prints `replayed_model_lines`,
+with a case, and its `consumer_ci.md`, `CHANGELOG.md` and `CLAUDE_LOG.md`
+record it. The manual-only CI re-judge option is held for later.
+
+**Verified.** pylint over Gate 1's paths exit 0 at 10.00/10; unit exit 0, 1277
+passed, 0 failed, 0 skipped; system in replay exit 0, 24 passed, 0 failed, 0
+skipped, its closing line `replayed candidate recordings: gemini-4-carbon
+(12), claude-opus-5-5 (4), grok-4.7 (3), gpt-6-astra (3)` and no warning.

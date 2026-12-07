@@ -2773,7 +2773,7 @@ error, and an error is the one outcome that says nothing about anything.
 | Raised | Code recorded | Means |
 |---|---|---|
 | `FixtureMissing` | `QC_HARNESS_ARTIFACT_MISSING`, the result carrying the kind and the path in `missing_artifact` | No judgement was recorded for this observation, or the one recorded cannot be read (`tier2_execution.md` section 7.6.2). `QC_HARNESS_FIXTURE_MISSING` until 2026-11-17 |
-| `FixtureStale` | `QC_HARNESS_FIXTURE_STALE` | One was, under a different request or judge model |
+| `FixtureStale` | `QC_HARNESS_FIXTURE_STALE` | One was, under a different request. **A different judge model alone is not stale since 2026-12-06**: a replay replays it and warns (`tier2_execution.md` section 7.16) |
 
 **The assertion results survive the skip**, which is the point. An observation
 whose assertions failed still reports that failure with its model code; only

@@ -29,6 +29,36 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### A replay ignores which model the roster names, and states the models it replayed, 2026-12-06
+
+**Why.** Every adapter writes the model into the request, and the request hash
+covered it, so naming a new model in the roster made every recording and
+judgement stale. The replay gates then stayed red until a live run had
+re-recorded them, so whether the harness and the cases still worked was known
+only after money was spent on a live run. A judgement was also refused when
+its judge model differed, by a second comparison.
+
+**What changed.**
+- `execution.replay.replay_fixture` and `replay_judgement` compare today's
+  request under the model that answered: the model the stored request named,
+  or the judge model stored beside a judgement. A request differing in
+  anything else is stale as before, and one naming no top-level model is
+  refused with `QC_HARNESS_PARSER_ERROR`. The hash function and the stored
+  hashes are unchanged.
+- Replay mode uses them, in dispatch and the judge channel. A live fill and
+  recording keep the exact comparison, so another model's recording is still
+  a gap there and its siblings are still retired.
+- `execution/replayed_models.py`, new: the closing lines a replay run prints,
+  one per role naming each replayed model with its count, and a warning,
+  also logged, for each model differing from the one the run names. The
+  harness's closing summary prints them, and a consumer's prints them by
+  calling `replayed_model_lines`.
+- `tier2_execution.md` section 7.16, with 7.2, 7.4.2, 7.4.4, 7.10.2 and 7.14
+  pointing to it; `tier3_evaluation.md` section 6.5; `harness_running_jobs.md`
+  section 6.6; requirements `MQC_REQ_HAR_EXE_0170` to `0172`; 16 cases added.
+- README: 1305 instrument cases, from 1289, and 483 requirements traced, from
+  480.
+
 ### The SDK retries what it can, and the harness retries a 504 once with a longer deadline, 2026-12-05
 
 **Why.** The harness retried every transient failure three times at the

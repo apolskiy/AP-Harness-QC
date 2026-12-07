@@ -3,7 +3,7 @@
 """The harness's pytest configuration, which wires the run's hooks and shared fixtures.
 
 Created: 2026-09-26
-Last updated: 2026-12-05
+Last updated: 2026-12-07
 
 This file contains the pytest hooks for this repository's suite, which declare
 the execution flags, record the invocation, label each case's Allure severity
@@ -94,6 +94,7 @@ from cmn.dependencies import (
 )
 from execution.adapters.registry import credential_variables
 from execution.preflight import served_facts
+from execution.replayed_models import replayed_model_lines
 from ingestion.cases import build_case_id
 from ingestion.schemas import EvaluationCase, GoldenRuleSet, Rubric, TaskDataSet
 from tests.execution.wire_doubles import PLANTED_KEY, WIRE_ENGINES
@@ -711,7 +712,9 @@ def pytest_terminal_summary(
             broken=sum(broken),
         ),
     )
-    for line in [*lines, *broken_detail_lines(stats)]:
+    # THE MODELS REPLAYED, and a warning where one differs from the run's
+    # (`tier2_execution.md` section 7.16.3).
+    for line in [*lines, *broken_detail_lines(stats), *replayed_model_lines()]:
         terminalreporter.write_line(line)
 
     # DROPPED AFTER OUR LINES ARE WRITTEN, because `band_lines` above reads the

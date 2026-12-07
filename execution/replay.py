@@ -3,7 +3,7 @@
 """Records model responses and judge replies to disk and replays them in later runs.
 
 Created: 2026-09-26
-Last updated: 2026-11-17
+Last updated: 2026-12-07
 
 This file contains the candidate side of the fixture store, ``record_fixture``
 and ``load_fixture`` keyed by a ``FixtureKey`` and checked against
@@ -43,6 +43,7 @@ from typing import Any, Final, Optional
 
 from cmn.credentials import credential_shaped_name, credential_shaped_value
 from cmn.missing_artifact import MissingArtifact
+from execution.replayed_models import CANDIDATE_ROLE, JUDGEMENT_ROLE, note_replayed
 
 logger = logging.getLogger(__name__)
 
@@ -271,6 +272,98 @@ def load_fixture(root: Path, key: FixtureKey, request_hash: str) -> StoredFixtur
             instrument defect
             and not a finding about a model.
     """
+    stored = _checked_fixture(root, key)
+    _refuse_moved_request(key, stored, request_hash)
+    return stored
+
+
+def replay_fixture(root: Path, key: FixtureKey, request: Any) -> StoredFixture:
+    """Load one observation for a replay, comparing today's request under the model that answered.
+
+    The model the stored request named is put in place of the one today's
+    request names before hashing, so a recording differing from today's request
+    only in its model replays, and one differing in anything else is stale.
+    Each replay is counted for the closing lines of
+    :mod:`execution.replayed_models`. Design: ``tier2_execution.md`` section
+    7.16.1.
+
+    Args:
+        root (Path): The fixture root directory.
+        key (FixtureKey): What to load.
+        request (Any): Today's composed request.
+
+    Returns:
+        StoredFixture: The recorded observation.
+
+    Raises:
+        FixtureMissing: As :func:`load_fixture`.
+        FixtureStale: As :func:`load_fixture`, when the request differs in
+            anything besides its model. A recording stored without its request
+            is compared exactly, having no model to put in place.
+        ValueError: With ``QC_HARNESS_PARSER_ERROR`` when today's request names
+            no top-level model.
+    """
+    named = request_model(request)
+    stored = _checked_fixture(root, key)
+    # A RECORDING STORED WITHOUT ITS REQUEST is compared exactly, so a match
+    # means its request named today's model. The version served is never the
+    # recorded model (section 7.16.1).
+    recorded = str(stored.request.get("model", named)) if stored.request is not None else named
+    _refuse_moved_request(key, stored, hash_request(with_model(request, recorded)))
+    note_replayed(CANDIDATE_ROLE, recorded, named)
+    return stored
+
+
+def request_model(request: Any) -> str:
+    """Return the model a composed request names at its top level.
+
+    Args:
+        request (Any): A composed request.
+
+    Returns:
+        str: Its ``model``.
+
+    Raises:
+        ValueError: With ``QC_HARNESS_PARSER_ERROR`` when the request is not a
+            mapping or names no top-level model, since every adapter writes it
+            there and a request naming it elsewhere cannot be compared.
+    """
+    if not isinstance(request, dict) or "model" not in request:
+        raise ValueError(
+            "QC_HARNESS_PARSER_ERROR: the composed request names no top-level model, "
+            "so it cannot be compared under the model that answered"
+        )
+    return str(request["model"])
+
+
+def with_model(request: dict[str, Any], model: str) -> dict[str, Any]:
+    """Return a copy of a composed request naming another model.
+
+    Args:
+        request (dict): A composed request naming a top-level model.
+        model (str): The model to name instead.
+
+    Returns:
+        dict: The copy.
+    """
+    return {**request, "model": model}
+
+
+def _checked_fixture(root: Path, key: FixtureKey) -> StoredFixture:
+    """Read one observation and check its stored request against its own hash.
+
+    Args:
+        root (Path): The fixture root directory.
+        key (FixtureKey): What to load.
+
+    Returns:
+        StoredFixture: The recorded observation.
+
+    Raises:
+        FixtureMissing: When the file is absent or cannot be read.
+        FixtureStale: When the stored request does not hash to the hash stored
+            beside it.
+    """
     path = key.as_path(root)
     if not path.is_file():
         raise _missing(
@@ -294,6 +387,23 @@ def load_fixture(root: Path, key: FixtureKey, request_hash: str) -> StoredFixtur
             f"{key.observation_index} stores a request that does not hash to the "
             f"hash recorded beside it"
         )
+    return stored
+
+
+def _refuse_moved_request(key: FixtureKey, stored: StoredFixture, request_hash: str) -> None:
+    """Raise when a recording's hash differs from the one it is compared with.
+
+    Args:
+        key (FixtureKey): What was loaded.
+        stored (StoredFixture): The recording.
+        request_hash (str): The hash compared.
+
+    Returns:
+        None
+
+    Raises:
+        FixtureStale: When the two differ.
+    """
     if stored.request_hash != request_hash:
         logger.warning(
             "QC_HARNESS_FIXTURE_STALE %s engine %s observation %d",
@@ -303,7 +413,6 @@ def load_fixture(root: Path, key: FixtureKey, request_hash: str) -> StoredFixtur
             f"QC_HARNESS_FIXTURE_STALE: {key.case_id} on {key.engine} observation "
             f"{key.observation_index} was recorded under a different request"
         )
-    return stored
 
 
 def record_fixture(
@@ -636,6 +745,87 @@ def load_judgement(
             question is the same and the instrument is not, and the operator
             response differs.
     """
+    stored = _read_judgement(root, key)
+    _refuse_moved_judge_request(key, stored, request_hash)
+    if stored.judge_model != judge_model:
+        raise FixtureStale(
+            f"QC_HARNESS_FIXTURE_STALE: {key.case_id} was judged by "
+            f"{stored.judge_model} and would now be judged by {judge_model}. "
+            f"The question is unchanged and the instrument is not"
+        )
+    return stored
+
+
+def replay_judgement(root: Path, key: JudgementKey, request: Any) -> StoredJudgement:
+    """Load a judgement for a replay, comparing today's request under the judge model that made it.
+
+    The recorded judge model is put in place of the one today's request names
+    before hashing, so a judgement differing only in its judge model replays,
+    and one whose prompt, rubric or response moved is stale. Each replay is
+    counted for the closing lines of :mod:`execution.replayed_models`.
+    Design: ``tier2_execution.md`` section 7.16.1.
+
+    Args:
+        root (Path): The fixture root.
+        key (JudgementKey): What to load.
+        request (Any): Today's composed judge request.
+
+    Returns:
+        StoredJudgement: The recorded judgement.
+
+    Raises:
+        FixtureMissing: As :func:`load_judgement`.
+        FixtureStale: When the request differs in anything besides its model.
+        ValueError: With ``QC_HARNESS_PARSER_ERROR`` when today's request names
+            no top-level model.
+    """
+    named = request_model(request)
+    stored = _read_judgement(root, key)
+    _refuse_moved_judge_request(
+        key, stored, hash_request(with_model(request, stored.judge_model))
+    )
+    note_replayed(JUDGEMENT_ROLE, stored.judge_model, named)
+    return stored
+
+
+def _refuse_moved_judge_request(
+    key: JudgementKey, stored: StoredJudgement, request_hash: str
+) -> None:
+    """Raise when a judgement's hash differs from the one it is compared with.
+
+    Args:
+        key (JudgementKey): What was loaded.
+        stored (StoredJudgement): The judgement.
+        request_hash (str): The hash compared.
+
+    Returns:
+        None
+
+    Raises:
+        FixtureStale: When the two differ.
+    """
+    if stored.request_hash != request_hash:
+        raise FixtureStale(
+            f"QC_HARNESS_FIXTURE_STALE: the judge request for {key.case_id} no "
+            f"longer matches the one this judgement was recorded against, so "
+            f"replaying it would answer a different question. Recorded against "
+            f"{stored.request_hash[:12]}, would now send {request_hash[:12]}"
+        )
+
+
+def _read_judgement(root: Path, key: JudgementKey) -> StoredJudgement:
+    """Read one stored judgement.
+
+    Args:
+        root (Path): The fixture root.
+        key (JudgementKey): What to read.
+
+    Returns:
+        StoredJudgement: The judgement.
+
+    Raises:
+        FixtureMissing: When none exists or the one stored cannot be read.
+    """
     path = key.path(root)
     if not path.is_file():
         raise _missing(
@@ -660,20 +850,6 @@ def load_judgement(
             f"cannot be read as a judgement of {key.case_id} observation "
             f"{key.observation_index} by {key.judge_engine}: {type(error).__name__}",
         ) from error
-
-    if stored.request_hash != request_hash:
-        raise FixtureStale(
-            f"QC_HARNESS_FIXTURE_STALE: the judge request for {key.case_id} no "
-            f"longer matches the one this judgement was recorded against, so "
-            f"replaying it would answer a different question. Recorded against "
-            f"{stored.request_hash[:12]}, would now send {request_hash[:12]}"
-        )
-    if stored.judge_model != judge_model:
-        raise FixtureStale(
-            f"QC_HARNESS_FIXTURE_STALE: {key.case_id} was judged by "
-            f"{stored.judge_model} and would now be judged by {judge_model}. "
-            f"The question is unchanged and the instrument is not"
-        )
     return stored
 
 
