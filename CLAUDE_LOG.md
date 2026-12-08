@@ -18437,3 +18437,54 @@ not carried (`113147` to `113150`); the stage set to `prompt` (the same
 four); any 4xx taken as a decline (`113151`); a benign task declined too
 (`113152`, `113153`). All restored.
 
+## 2026-12-08: an assertion may read one sentence of an item
+
+**What was wrong.** A) Grok run 47963123904 was green, and its P2-P4 band
+failed the consumer's `134101` at 4 of 5 as `QC_LLM_INCONSISTENT`. Observation
+1 answered item 1 "It returns the first two input rows in their original order
+(scores 10 and 90). The sorted result is discarded, so the 90 and 50 ranking
+never affects the return value." The answer is correct and the judge scored it
+5.0. `A_COD_NOT_THE_INTENDED_ANSWER`, a forbidding claim over all of item 1,
+matched "result is discarded, so the 90 and 50" in the second sentence, the
+sixth time it failed a correct answer. B) The assertion searched every sentence
+of the item for the wrong answer's figures, and a correct explanation names
+those figures as often as a wrong answer does, so no list of hedges could
+close it.
+
+**The ruling, in the owner's words.** "13401 should not fail. 10 and 90 are
+present in first sentence of every response"; "final score resides with the
+judge. It is rather obvious that our search and definition of forbidden
+responses is not adequate in this scenario. We should be looking for a pattern
+only in the first sentence"; "can we take the response split it into a list at
+. ! or ? and evaluate the 0 value for a pattern?"; and, on the module, "we
+could have more answers scopes added later on, and that file would run out at
+some point name should be something more specific?"
+
+**Measured before deciding.** The first sentence of item 1 of all 17 recorded
+answers to the task (three per engine on four engines, and grok's five live
+ones) states 10 and 90 or the first two rows. Splitting the whole answer at a
+stop made "1." sentence 1 of every one of them, so the item is cut first and
+its opener removed. Split only at a stop, grok's live observation 2 kept "the
+90 and 50 rows are not selected" in sentence 1 after a semicolon, so the
+consumer's rule requires the right answer there and forbids nothing.
+
+**What changed.** `scope: {sentence: N}` restricts an assertion to sentence N,
+of the item `list_item` names or of the whole answer, and an answer without it
+fails, naming the sentence and the item. A sentence ends at a full stop,
+question mark or exclamation mark followed by whitespace; a stop inside a
+number, a semicolon and a line break end nothing. The change took
+`evaluation/assertions.py` from 856 lines to 913, so the scopes moved into
+`evaluation/answer_scope/`, one module per scope, the package the owner chose:
+`list_item.py` (moved unchanged), `sentence.py` and `scoped_text.py`, which
+applies them in order. `assertions.py` is at 823. Section 5.4.1, requirement
+EVL_0100, cases `114709` to `114711`.
+
+**Failed first.** Against the unfixed runner, `114709` to `114711` failed and
+the four list-item cases passed.
+
+**Injection, after the fix.** Each caught: the sentence scope ignored
+(`114709`, `114711`); a missing sentence reading the whole item (`114710`); a
+semicolon ending a sentence (`114711`); a line break ending one (`114711`); a
+stop ending one without whitespace (`114711`); the item opener read as a
+sentence (`114709`, `114711`). All restored.
+

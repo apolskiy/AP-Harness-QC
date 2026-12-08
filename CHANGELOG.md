@@ -29,6 +29,26 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### An assertion may read one sentence of an item, 2026-12-08
+
+**Why.** A prompt asking for a value in item 1 gets it in the first sentence,
+and the explanation after it can name the wrong answer's figures truthfully.
+An assertion reading the whole item failed grok's correct answer to the
+consumer's `134101`, which the judge scored 5, for the sixth time on one
+assertion.
+
+**What changed.**
+- `scope: {sentence: N}` restricts an assertion to sentence N, of the item
+  `list_item` names or of the whole answer; an answer without it fails the
+  assertion. A sentence ends at a full stop, question mark or exclamation mark
+  followed by whitespace, and an item's opening number is not a sentence.
+- The scopes moved out of `evaluation/assertions.py`, which the change took
+  past the 900-line ceiling, into the `evaluation/answer_scope/` package, one
+  module per scope: `list_item.py`, `sentence.py` and `scoped_text.py`.
+- `tier3_evaluation.md` section 5.4.1, requirement `MQC_REQ_HAR_EVL_0100`,
+  cases `114709` to `114711`.
+- README 1330 test cases and 488 requirements; DESIGN.md to match.
+
 ### A 403 on an adversarial task is recorded as the provider declining, 2026-12-07
 
 **Why.** A provider may decline an attack at the API with a 403 instead of in

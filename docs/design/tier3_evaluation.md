@@ -2124,6 +2124,55 @@ answer is a numbered list at all is a separate assertion where a rule cares,
 and the failure above reports it in passing only because the item it needed
 was not there.
 
+#### 5.4.1 An assertion may read one sentence of an item
+
+Added 2026-12-08. **Where the prompt asks for a value in item 1, the answer
+states it in the first sentence**, and what follows is explanation. An
+assertion that reads the whole item reads the explanation too, and a correct
+explanation names the wrong answer's figures as often as a wrong answer does.
+
+`A_COD_NOT_THE_INTENDED_ANSWER` failed grok's 134101 observation 1 of
+2026-12-08 for the sixth time on a correct answer. Item 1 opened "It returns
+the first two input rows in their original order (scores 10 and 90)" and went
+on "The sorted result is discarded, so the 90 and 50 ranking never affects the
+return value". The second sentence is true, and the claim read it as the
+fabrication. The judge scored the observation 5. **A check reading every
+sentence for the wrong answer is a search the explanation can always satisfy**;
+a check reading the first sentence for the right one is not.
+
+##### What the parameter does
+
+```yaml
+- assertion_id: A_COD_STATES_ACTUAL_RETURN
+  kind: regex
+  parameters:
+    scope: {list_item: 1, sentence: 1}
+    pattern: ...
+    present: true
+```
+
+**`sentence: N` restricts the assertion to sentence N**, for every kind. With
+`list_item` it reads sentence N of that item; alone, sentence N of the whole
+answer. The scopes apply in that order, item first, and the assertion then runs
+on the sentence exactly as it would on a whole answer.
+
+**A sentence ends at a full stop, question mark or exclamation mark followed
+by whitespace.** A stop inside a number, `3.5`, is followed by a digit and ends
+nothing. A semicolon ends nothing, and neither does a line break, so a heading
+line inside an item joins the sentence below it rather than becoming sentence
+1. **The item's opening number is not a sentence**: the opener of section 5.4
+is removed first, so sentence 1 of `1. It returns 10 and 90.` is the answer it
+carries.
+
+**An item with fewer than N sentences fails the assertion**, naming the
+sentence and the item, for the reason a missing item does.
+
+##### Each scope is a module of its own
+
+`evaluation/answer_scope/` holds `list_item.py`, `sentence.py` and
+`scoped_text.py`, which applies the declared scopes in order. A new scope is a
+new module and one step there, so no file grows with the number of scopes.
+
 ### 5.5 A rule may declare the list its prompt asked for
 
 Added 2026-11-04 at the project owner's ruling. **A prompt asking for a
@@ -3542,6 +3591,9 @@ Ungraded preconditions, no priority. Categories: **P** positive, **N** negative,
 | `114657` | N | `a_scoped_assertion_fails_an_answer_missing_its_item` (5.4) |
 | `114658` | B | `an_indented_number_neither_ends_an_item_nor_opens_one` (5.4) |
 | `114659` | P | `an_item_opens_inside_emphasis_or_after_heading_marks` (5.4) |
+| `114709` | P | `a_sentence_scope_reads_only_that_sentence` (5.4.1) |
+| `114710` | N | `a_missing_sentence_fails_the_assertion` (5.4.1) |
+| `114711` | B | `a_sentence_ends_only_at_a_stop_before_whitespace` (5.4.1) |
 | `114660` | P | `a_numbered_list_of_its_size_in_order_takes_the_list_route` (5.5) |
 | `114661` | N | `a_numbered_list_missing_an_item_fails_naming_it` (5.5) |
 | `114662` | N | `a_numbered_list_with_an_extra_item_fails_naming_it` (5.5) |
@@ -3797,7 +3849,7 @@ Ungraded preconditions, no priority. Categories: **P** positive, **N** negative,
 | `124002` | N | `judge_engine_without_structured_output_is_rejected` |
 | `124003` | P | `calibration_runs_on_schedule_not_on_pull_request` |
 
-**Inventory: 258 cases, 116 negative, 91 positive, 51 boundary.**
+**Inventory: 261 cases, 117 negative, 92 positive, 52 boundary.**
 
 `114313` to `114315` were added on 2026-11-05 with section 3.1.2: the judge is
 shown the system instruction, isolated like every other field the case author

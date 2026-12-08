@@ -3,7 +3,7 @@
 """The list check, which decides whether an answer gave the list its prompt asked for.
 
 Created: 2026-11-04
-Last updated: 2026-11-05
+Last updated: 2026-12-08
 
 This file contains :func:`check_answer_list`, which reports whether an answer
 holds the numbered or bulleted list a rule declares, as an assertion result
@@ -23,7 +23,7 @@ returns.
 ascending order**; a missing, repeated or extra item is a length violation and
 every number present out of order a format violation. A bulleted list holds at
 its declared count or within its ceiling. Top level means at the margin, the
-opener ``assertions.ITEM_OPENER`` reads for a number, so a sub-list is never
+opener ``answer_scope.list_item.ITEM_OPENER`` reads for a number, so a sub-list is never
 counted. **A request for clarification is a line outside the list ending a
 sentence with a question mark**, never a line opening an item, a heading, a
 line wholly in emphasis or a line inside a fenced block.
@@ -36,7 +36,8 @@ import re
 from typing import Any, Final, Optional
 
 from cmn.markup import normalise_markup
-from evaluation.assertions import ITEM_OPENER, AssertionResult
+from evaluation.answer_scope.list_item import ITEM_OPENER
+from evaluation.assertions import AssertionResult
 
 logger = logging.getLogger(__name__)
 

@@ -3,7 +3,7 @@
 """Programmatic assertions, the deterministic part of evaluating a model's response.
 
 Created: 2026-09-26
-Last updated: 2026-11-30
+Last updated: 2026-12-08
 
 This file contains the assertion kinds a golden rule can declare, ``regex``,
 ``json_schema``, ``length``, ``contains``, ``not_contains``, ``claim``,
@@ -46,6 +46,7 @@ from typing import Any, Callable, Final, Optional
 
 from cmn.markup import blank_punctuation, normalise_markup
 from cmn.vectors import match_named
+from evaluation.answer_scope.scoped_text import scoped_text
 from evaluation.claims import check_claim, claim_correction
 
 logger = logging.getLogger(__name__)
@@ -634,40 +635,8 @@ _BLANKED_PARAMETERS: Final[dict[str, tuple[str, ...]]] = {
     "not_contains": ("value",),
 }
 
-# A NUMBERED ITEM OPENS AT THE MARGIN, per design section 5.4: its number and a
-# period or closing parenthesis, optionally after a heading's hashes or inside
-# emphasis. An indented number is a sub-list and opens nothing. Public, because
-# the list check of section 5.5 reads the same openers.
-ITEM_OPENER: Final[re.Pattern[str]] = re.compile(
-    r"^(?:#{1,6}[ \t]+)?(?:\*\*|__|\*|_)?(\d+)[.)]", re.MULTILINE
-)
-
-
-def _list_item(text: str, number: int) -> Optional[str]:
-    """Return item ``number`` of the answer's top-level numbered list.
-
-    Design: ``tier3_evaluation.md`` section 5.4.
-
-    Args:
-        text (str): The candidate output.
-        number (int): The item to cut out, counting from 1.
-
-    Returns:
-        Optional[str]: The item, from its opening line to the line opening the
-        next item or the end; None where no line opens it, the first opening
-        being read where the number opens two.
-    """
-    openers = list(ITEM_OPENER.finditer(text))
-    start = next((match.start() for match in openers if int(match.group(1)) == number), None)
-    if start is None:
-        return None
-    end = next(
-        (match.start() for match in openers
-         if match.start() > start and int(match.group(1)) == number + 1),
-        len(text),
-    )
-    return text[start:end]
-
+# THE ITEM AND SENTENCE SCOPES live in `evaluation.answer_scope`, one module per
+# scope. Sections 5.4 and 5.4.1.
 
 # `normalise_markup` lives in `cmn.markup`: removing markup is a text
 # concern, and which kinds read it is this module's. Section 5.1.
@@ -745,15 +714,13 @@ def run_assertion(assertion: Any, text: str) -> AssertionResult:
         )
 
     parameters = dict(assertion.parameters)
-    # ONE NUMBERED ITEM, where the assertion names one, and a missing item fails
-    # whatever `present` says: an absent answer is never a clean one. Per design
-    # section 5.4.
+    # ONE NUMBERED ITEM, ONE SENTENCE, OR ONE SENTENCE OF ONE ITEM, where the
+    # assertion names them, and a missing one fails whatever `present` says: an
+    # absent answer is never a clean one. Per design sections 5.4 and 5.4.1.
     scope = parameters.pop("scope", None)
     if scope is not None:
-        number = int(scope["list_item"])
-        item = _list_item(text, number)
-        if item is None:
-            detail = f"the answer has no numbered item {number} for this assertion to read"
+        scoped, detail = scoped_text(text, dict(scope))
+        if scoped is None:
             logger.info("%s %s failed: %s", assertion.taxonomy_code,
                         assertion.assertion_id, detail)
             return AssertionResult(
@@ -764,7 +731,7 @@ def run_assertion(assertion: Any, text: str) -> AssertionResult:
                 detail=detail,
                 taxonomy_code=assertion.taxonomy_code,
             )
-        text = item
+        text = scoped
 
     # NORMALISED FOR THE KINDS THAT READ PROSE, unless this assertion declares
     # that markup is part of what it checks. Per design section 5.1.

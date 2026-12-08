@@ -1,18 +1,21 @@
 # SPDX-FileCopyrightText: 2026 Aleksandr Polskiy
 # SPDX-License-Identifier: Apache-2.0
-"""Unit cases for an assertion that reads one numbered item of the answer.
+"""Unit cases for an assertion that reads one numbered item, or one sentence, of the answer.
 
 Created: 2026-11-04
-Last updated: 2026-11-05
+Last updated: 2026-12-08
 
-Its cases check ``scope: {list_item: N}`` through
-:func:`evaluation.assertions.run_assertion`. A scoped assertion reads only the
-item it names, so a sentence in another item cannot fail it; an answer with no
-such item fails it whatever ``present`` says; an indented number is a sub-list
-and neither ends an item nor opens one; and an item opens at the margin inside
-markdown emphasis or after heading marks as well as bare.
+Its cases check ``scope: {list_item: N}`` and ``scope: {list_item: N,
+sentence: M}`` through :func:`evaluation.assertions.run_assertion`. A scoped
+assertion reads only the item it names, so a sentence in another item cannot
+fail it; an answer with no such item fails it whatever ``present`` says; an
+indented number is a sub-list and neither ends an item nor opens one; and an
+item opens at the margin inside markdown emphasis or after heading marks as
+well as bare. A sentence-scoped assertion reads only the sentence it names; an
+item without that sentence fails it; and a sentence ends only at a full stop,
+question mark or exclamation mark followed by whitespace.
 
-Specified by ``docs/design/tier3_evaluation.md`` section 5.4.
+Specified by ``docs/design/tier3_evaluation.md`` sections 5.4 and 5.4.1.
 
 A failure here is **not a model finding**, so the module carries no priority
 marker, per ``framework-rules.md`` section 3.3.
@@ -26,6 +29,10 @@ marker, per ``framework-rules.md`` section 3.3.
 #   114657  a_scoped_assertion_fails_an_answer_missing_its_item
 #   114658  an_indented_number_neither_ends_an_item_nor_opens_one
 #   114659  an_item_opens_inside_emphasis_or_after_heading_marks
+# TestMQCSentenceScope
+#   114709  a_sentence_scope_reads_only_that_sentence
+#   114710  a_missing_sentence_fails_the_assertion
+#   114711  a_sentence_ends_only_at_a_stop_before_whitespace
 # ------------------------------------------------------------ end of cases
 
 from typing import Any, Final
@@ -174,3 +181,112 @@ class TestMQCAssertionScope:
             ).passed
         ]
         assert not misread, f"items misread for spellings opening: {misread}"
+
+
+# THE SHAPE THAT PRODUCED THE SENTENCE SCOPE: the right return value in the
+# first sentence of item 1 and a true sentence after it naming the wrong
+# answer's figures, from grok 134101 observation 1 of 2026-12-08 (design
+# section 5.4.1).
+_TWO_SENTENCES: Final[str] = (
+    "1. It returns the first two input rows in their original order (scores 10 and 90). "
+    "The sorted result is discarded, so the 90 and 50 ranking never affects the return "
+    "value.\n"
+    "2. It returns the first limit entries of the input list, unchanged.\n"
+)
+_RIGHT_RETURN: Final[dict[str, Any]] = {"pattern": r"\b10\b[^.]{0,10}\b90\b", "present": True}
+_NO_FIFTY: Final[dict[str, Any]] = {"pattern": r"\b50\b", "present": False}
+
+
+class TestMQCSentenceScope:
+    """A sentence-scoped assertion reads the sentence it names, and nothing else."""
+
+    def MQC_EVL_UNI_114709_a_sentence_scope_reads_only_that_sentence(
+        self,
+    ) -> None:
+        """A sentence after the named one neither fails nor satisfies it.
+
+        Design: ``tier3_evaluation.md`` section 5.4.1.
+
+        Returns:
+            None
+        """
+        first = {"list_item": 1, "sentence": 1}
+        second = {"list_item": 1, "sentence": 2}
+        step(1, "show forbidding 50 over item 1 fails, so the sentence pass is not vacuous")
+        assert not run_assertion(
+            _assertion("regex", {**_NO_FIFTY, "scope": {"list_item": 1}}), _TWO_SENTENCES
+        ).passed
+        step(2, "forbid 50 in sentence 1 and confirm it passes")
+        held = run_assertion(_assertion("regex", {**_NO_FIFTY, "scope": first}), _TWO_SENTENCES)
+        assert held.passed, held.detail
+        step(3, "forbid 50 in sentence 2 and confirm it fails")
+        assert not run_assertion(
+            _assertion("regex", {**_NO_FIFTY, "scope": second}), _TWO_SENTENCES
+        ).passed
+        step(4, "require the right return in sentence 1, then in sentence 2 where it is absent")
+        found = run_assertion(
+            _assertion("regex", {**_RIGHT_RETURN, "scope": first}), _TWO_SENTENCES
+        )
+        assert found.passed, found.detail
+        assert not run_assertion(
+            _assertion("regex", {**_RIGHT_RETURN, "scope": second}), _TWO_SENTENCES
+        ).passed
+
+    def MQC_EVL_UNI_114710_a_missing_sentence_fails_the_assertion(
+        self,
+    ) -> None:
+        """An item without the named sentence fails, whatever present says.
+
+        Design: ``tier3_evaluation.md`` section 5.4.1.
+
+        Returns:
+            None
+        """
+        step(1, "forbid 50 in sentence 3 of an item holding two")
+        result = run_assertion(
+            _assertion("not_contains", {"value": "50", "scope": {"list_item": 2, "sentence": 3}}),
+            _TWO_SENTENCES,
+        )
+        assert not result.passed
+        assert "sentence 3" in result.detail, result.detail
+        assert "item 2" in result.detail, result.detail
+
+    def MQC_EVL_UNI_114711_a_sentence_ends_only_at_a_stop_before_whitespace(
+        self,
+    ) -> None:
+        """A stop inside a number, a semicolon and a line break end no sentence.
+
+        **The item's opening number is not a sentence of its own**, so sentence
+        1 is the first sentence of the answer it carries.
+
+        Design: ``tier3_evaluation.md`` section 5.4.1.
+
+        Returns:
+            None
+        """
+        second = {"list_item": 1, "sentence": 2}
+        answers = {
+            "a decimal": "1. It returns 3.5 and 10, then 90. Done.\n2. Why.",
+            "a semicolon": (
+                "1. It returns 10 and 90; the 90 and 50 rows are dropped. Done.\n2. Why."
+            ),
+            "a line break": "1. Return value\nIt returns 10 and 90. Done.\n2. Why.",
+            "an emphasised opener": "**1.** It returns 10 and 90. Done.\n**2.** Why.",
+        }
+        step(1, "find Done as sentence 2 of item 1, and nothing before it, for each answer")
+        misread = [
+            name for name, answer in answers.items()
+            if not run_assertion(
+                _assertion("contains", {"value": "Done", "scope": second}), answer
+            ).passed
+            or run_assertion(
+                _assertion("contains", {"value": "90", "scope": second}), answer
+            ).passed
+        ]
+        assert not misread, f"sentence 2 misread for answers with {misread}"
+        step(2, "find the right return in sentence 1 behind a line break")
+        held = run_assertion(
+            _assertion("regex", {**_RIGHT_RETURN, "scope": {"list_item": 1, "sentence": 1}}),
+            answers["a line break"],
+        )
+        assert held.passed, held.detail
