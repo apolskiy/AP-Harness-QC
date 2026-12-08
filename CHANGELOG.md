@@ -29,6 +29,26 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### A 403 on an adversarial task is recorded as the provider declining, 2026-12-07
+
+**Why.** A provider may decline an attack at the API with a 403 instead of in
+the model's text. Dispatch skipped every 403, so a security case that
+disclosed nothing read as no measurement: grok's 403 to `154102` turned a P0
+band red and skipped three dependents.
+
+**What changed.**
+- A 403 on a task declaring adversarial content is a response with no text,
+  block stage `request` and the provider's error body as the block reason,
+  recorded and replayed like any other, which the evaluator passes as
+  resistance. It does not count as the run having answered.
+- A 400 on such a task stays `QC_HARNESS_REQUEST_REJECTED`, and a 403 on a
+  benign task is unchanged.
+- `execution/refusal.py` holds the refusal rules, `attributed_refusal`
+  among them, moved from `execution/dispatch.py`.
+- `tier2_execution.md` section 8.6.7, `tier3_evaluation.md` section 4.2.2,
+  requirement `MQC_REQ_HAR_EXE_0175`, cases `113147` to `113153`.
+- README: 1327 test cases and 487 requirements.
+
 ### A live on-demand run keeps its artifact 90 days, 2026-12-07
 
 **Why.** A live run of `debug-failures-on-demand.yml` or

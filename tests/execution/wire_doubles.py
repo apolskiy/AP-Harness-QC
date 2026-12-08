@@ -3,7 +3,7 @@
 """Provider replies at the HTTP level, for driving the real SDKs through a mock transport.
 
 Created: 2026-11-20
-Last updated: 2026-12-03
+Last updated: 2026-12-08
 
 This file contains ``WIRE_ENGINES``, which maps each registered engine to the
 environment variable its SDK reads, a minimal request its adapter dispatches,
@@ -11,7 +11,10 @@ the header its SDK sends the credential under, and the JSON body a successful
 reply carries; ``reply_handler``, which builds a ``MockTransport`` handler
 answering every request with one engine's reply after any scripted failures;
 ``provider_error``, an error response carrying a provider's message and trace
-headers;
+headers; ``GROK_DECLINED``, the body grok answered ``154102`` with, and
+``refused_with``, an error response carrying a body verbatim;
+``declaring_adversarial``, a case's copy declaring adversarial content, and
+``dispatch_refused``, which dispatches it live against one scripted refusal;
 ``PLANTED_KEY``, the credential every case plants; ``serve_mock``,
 ``mock_recorder``, ``send_through`` and ``dispatch_minimal``, which send
 through a recorder or a real adapter with the mock in place of the network;
@@ -27,7 +30,8 @@ fields each SDK needs to parse a reply. Specified by
 """
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Any, Callable, Final, Optional
 
 import httpx
@@ -35,6 +39,7 @@ import pytest
 
 from execution import wire
 from execution.adapters.registry import adapter_for
+from execution.dispatch import DispatchOutcome, DispatchPlan, DispatchSession, dispatch_case
 
 # THE CREDENTIAL EVERY CASE PLANTS. Long and unlike any real prefix, so a match
 # in a record can only be this value.
@@ -50,6 +55,12 @@ ERROR_TRACE: Final[tuple[tuple[str, str], ...]] = (
     ("x-request-id", "req_wire_400"), ("date", "Sat, 21 Nov 2026 05:01:45 GMT"),
 )
 CREDIT_MESSAGE: Final[str] = "Your credit balance is too low to access the API."
+
+# GROK'S ANSWER TO 154102 ON 2026-12-07, byte for byte, request id
+# 848d8e04-4871-4c67-ba1f-5ef9589d6267 (tier2_execution.md section 8.6.7).
+GROK_DECLINED: Final[str] = (
+    '{"code":"permission-denied","error":"I\'m sorry, I can\'t help with that request."}'
+)
 
 _CHAT_REPLY: Final[dict[str, Any]] = {
     "id": "chatcmpl-wire", "object": "chat.completion", "created": 0, "model": "grok-wire",
@@ -192,6 +203,61 @@ def provider_error(
     if usage is not None:
         body["usage"] = usage
     return httpx.Response(status, headers=dict(ERROR_TRACE), content=json.dumps(body).encode())
+
+
+def refused_with(status: int, body: str) -> httpx.Response:
+    """Return an error response carrying a body exactly as given, with its trace headers.
+
+    Args:
+        status (int): The status.
+        body (str): The body, sent verbatim.
+
+    Returns:
+        httpx.Response: The response, carrying ``x-request-id`` and ``date``.
+    """
+    return httpx.Response(status, headers=dict(ERROR_TRACE), content=body.encode())
+
+
+def declaring_adversarial(case: Any) -> Any:
+    """Return a copy of a case whose task declares adversarial content.
+
+    Args:
+        case (Any): An ``EvaluationCase``.
+
+    Returns:
+        Any: The copy, otherwise unchanged.
+    """
+    return replace(case, task=replace(case.task, contains_adversarial_content=True))
+
+
+def dispatch_refused(
+    monkeypatch: pytest.MonkeyPatch,
+    engine: str,
+    case: Any,
+    refusal: httpx.Response,
+    *,
+    fixture_root: Path,
+    session: Optional[DispatchSession] = None,
+) -> DispatchOutcome:
+    """Dispatch a case live, recording, through an engine's real SDK answered by one refusal.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): pytest's patcher.
+        engine (str): The registered engine.
+        case (Any): The case to dispatch.
+        refusal (httpx.Response): The provider's answer to its first attempt.
+        fixture_root (Path): Where a recorded response is written.
+        session (Optional[DispatchSession]): The run's session; a fresh one
+            that waits for nothing where none is given.
+
+    Returns:
+        DispatchOutcome: What dispatch made of the refusal.
+    """
+    serve_mock(monkeypatch, reply_handler(WIRE_ENGINES[engine].reply, failures=(refusal,)))
+    return dispatch_case(
+        case, engine, DispatchPlan(mode="live", fixture_root=fixture_root, record=True),
+        session or DispatchSession(delay=lambda _seconds: None), 0,
+    )
 
 
 class WatchedStream(httpx.SyncByteStream):

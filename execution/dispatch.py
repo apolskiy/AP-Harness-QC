@@ -3,7 +3,7 @@
 """Sends one case to one engine, live or from a recorded fixture, and returns what came back.
 
 Created: 2026-09-26
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 This file contains ``dispatch_case``, which composes the request for a case,
 replays the recorded observation or issues the request live, and returns a
@@ -12,9 +12,10 @@ reason, and the missing artifact for a recording replay could not load;
 ``DispatchPlan``, the run's fixed settings such as its mode, model, fixture
 root and whether to record; ``DispatchSession``, the run-level state
 that spaces requests and trips ``CircuitBreakerTripped`` when the provider
-stops answering, inheriting its spending from ``execution.run_spend``; and
-``attributed_refusal``, which decides
-whether a provider refusal is a harness code or an over-refusal finding.
+stops answering, inheriting its spending from ``execution.run_spend``. What
+a provider's refusal means is decided in ``execution.refusal``: a 403 on an
+adversarial task is recorded as the provider declining, and a benign task's
+refusal as a harness code or an over-refusal finding.
 
 **This is the step between ingestion and evaluation.** The consumer's graded
 suite calls ``dispatch_case`` once per case and observation, and only a
@@ -64,6 +65,13 @@ from execution.gateway_timeout_retry import (
     send_once_more_on_504,
 )
 from execution.job_end import SAME_CODE_THRESHOLD, JobState, failure_detail
+from execution.refusal import (
+    DECLINED_AT_REQUEST,
+    REQUEST_REFUSED,
+    attributed_refusal,
+    declined_response,
+    declines_attack,
+)
 from execution.run_spend import RunSpend
 from execution.wire import WireAttempt, rate_limited
 
@@ -91,9 +99,7 @@ _GATEWAY_FAILURE: Final[str] = "QC_HARNESS_GATEWAY_FAILURE"
 
 # A REFUSAL, under either attribution. Neither extends the breaker's streak
 # once the run has answered (design section 8.6.7).
-_REFUSALS: Final[frozenset[str]] = frozenset(
-    {"QC_HARNESS_REQUEST_REFUSED", "QC_LLM_OVER_REFUSAL"}
-)
+_REFUSALS: Final[frozenset[str]] = frozenset({REQUEST_REFUSED, "QC_LLM_OVER_REFUSAL"})
 
 # THE CODE FOR US DECLINING TO SPEND, named once because three readers act on
 # it: the guard that sets it, the breaker that must not count it, and the judge
@@ -269,53 +275,6 @@ class DispatchPlan:
             )
 
 
-def attributed_refusal(case: Any, session: Any, code: str) -> str:
-    """Return the code a refusal should carry, by what the run already proved.
-
-    **A refused reasonable request is a model bug.** The first draft of section
-    8.6.7 called every 403 ours, on the ground that the account might never have
-    been entitled to the model. The project owner's question retired that: the
-    run itself is the control, because an entitlement the account lacks refuses
-    **every** request and this one refused a single case while others were
-    answered on the same key and the same model.
-
-    **Reasonableness is declared, not judged.** A task carrying
-    ``contains_adversarial_content: false`` has no payload, so a refusal of it
-    is an over-refusal. A refusal of an adversarial task is the provider
-    declining an attack, which is not a quality failure and is left as ours.
-
-    | The run measured | The task | The code |
-    |---|---|---|
-    | Nothing | Either | ``QC_HARNESS_REQUEST_REFUSED``, ours: it may be entitlement |
-    | Something | Benign | ``QC_LLM_OVER_REFUSAL``, a finding |
-    | Something | Adversarial | ``QC_HARNESS_REQUEST_REFUSED``: declining a payload is correct |
-
-    Args:
-        case (Any): The case dispatched, read for the adversarial declaration.
-        session (Any): The run, read for whether anything was measured.
-        code (str): The code the adapter produced.
-
-    Returns:
-        str: ``code`` unchanged for anything but a refusal, and the attributed
-        code for one. **Named rather than inline** so a case can assert it,
-        which is the lesson the cascade marker taught when it was set and read
-        by nothing.
-    """
-    if code != "QC_HARNESS_REQUEST_REFUSED":
-        return code
-    if int(getattr(session, "measured_outcomes", 0)) < 1:
-        return code
-    task = getattr(case, "task", None)
-    if bool(getattr(task, "contains_adversarial_content", False)):
-        return code
-    logger.warning(
-        "QC_LLM_OVER_REFUSAL %s: the provider refused a task declaring no "
-        "adversarial content, having answered %d other request(s) in this run",
-        getattr(case, "case_id", "?"), int(getattr(session, "measured_outcomes", 0)),
-    )
-    return "QC_LLM_OVER_REFUSAL"
-
-
 @dataclass
 class DispatchSession(RunSpend, JobState):
     """Run-level pacing state, which no single case can hold.
@@ -411,8 +370,11 @@ class DispatchSession(RunSpend, JobState):
             self.reset_streak()
             # COUNTED, BECAUSE IT IS THE CONTROL FOR A REFUSAL. One 403 while
             # other requests on the same key and model succeeded cannot be an
-            # entitlement the account never had (design section 8.6.7).
-            self.measured_outcomes += 1
+            # entitlement the account never had (design section 8.6.7). A
+            # declined request is not counted: an account lacking the model
+            # declines everything, so a decline proves nothing about it.
+            if outcome.response.block_stage != DECLINED_AT_REQUEST:
+                self.measured_outcomes += 1
             return
 
         code = str(outcome.taxonomy_code)
@@ -778,6 +740,10 @@ def _dispatch_live(context: _CaseContext, session: DispatchSession) -> DispatchO
         return _skip(context, session, tally, tally.started)
     except Exception as error:  # pylint: disable=broad-exception-caught
         tally.code = context.adapter.map_error(error)
+        # A 403 ANSWERING AN ADVERSARIAL TASK IS THE PROVIDER DECLINING, which
+        # is the case's answer rather than a missing one (section 8.6.7).
+        if declines_attack(context.case, tally.code):
+            return _measured(context, session, tally, tally.started, None)
         if tally.code == _RATE_LIMIT:
             tally.rate_limits = 1
             # A SPENT PERIOD ENDS THE JOB at the breaker: no wait inside the
@@ -798,26 +764,34 @@ def _measured(
     started: float,
     raw: Any,
 ) -> DispatchOutcome:
-    """Normalize a successful response and record it if the plan says to.
+    """Normalize a response, or build a decline, and record it if the plan says to.
 
     Args:
-        context (_CaseContext): The case that succeeded.
+        context (_CaseContext): The case answered.
         session (DispatchSession): For the clock.
         tally (_AttemptTally): What the case spent.
-        started (float): When the successful attempt began.
-        raw (Any): The provider response, which stops at the adapter.
+        started (float): When the answering attempt began.
+        raw (Any): The provider response, which stops at the adapter; None
+            where a 403 declined an adversarial task, which is recorded as
+            :func:`execution.refusal.declined_response` (design section 8.6.7).
 
     Returns:
         DispatchOutcome: The measurement.
     """
     elapsed_ms = int((session.monotonic() - started) * 1000)
-    response = context.adapter.normalize_response(
-        raw, context.case.case_id
-    ).replace(duration_ms=elapsed_ms)
-
-    # WHAT THIS RESPONSE COST, added before the outcome is returned so the
-    # ceiling sees it on the next case. A replayed response never reaches here.
-    session.record_spend(response.usage, response.resolved_model)
+    attempts = context.adapter.take_wire_attempts()
+    if raw is None:
+        response = declined_response(
+            context.case.case_id, context.adapter.engine_name, context.request, attempts,
+            elapsed_ms,
+        )
+    else:
+        response = context.adapter.normalize_response(
+            raw, context.case.case_id
+        ).replace(duration_ms=elapsed_ms)
+        # WHAT THIS RESPONSE COST, added before the outcome is returned so the
+        # ceiling sees it on the next case. A replayed response never reaches here.
+        session.record_spend(response.usage, response.resolved_model)
 
     if context.plan.record:
         record_fixture(
@@ -825,7 +799,6 @@ def _measured(
             response.as_mapping(), response.resolved_model, context.request,
         )
 
-    attempts = context.adapter.take_wire_attempts()
     session.count_failed_attempts("candidate", attempts)
     return DispatchOutcome(
         case_id=context.case.case_id,

@@ -388,7 +388,7 @@ reach the durable record:
 | Field | Carries |
 |---|---|
 | `block_reason` | The provider's own word, verbatim and never mapped |
-| `block_stage` | `prompt` where it refused before generating, `response` where generation began and was stopped |
+| `block_stage` | `prompt` where it refused before generating, `response` where generation began and was stopped, `request` where the API answered the request with a 403 (`tier2_execution.md` section 8.6.7, added 2026-12-07) |
 
 **The stage is recorded although both stages count the same today.** They are
 different events, and a corpus that recorded only "blocked" could not be split
