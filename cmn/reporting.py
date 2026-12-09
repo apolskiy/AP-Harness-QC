@@ -3,18 +3,20 @@
 """Report builders, what a run publishes about each observation and a failing case.
 
 Created: 2026-10-02
-Last updated: 2026-11-20
+Last updated: 2026-12-09
 
 This file contains ``observation_parameters``, which turns an observation and
 its run context into one report parameter per required result field;
-``vendor_report``, the reproduction a provider ticket is written from; and
+``vendor_report``, the reproduction a provider ticket is written from;
 ``exchange_report``, every exchange a case made with what was sent, what came
-back and how it was read. The last two are returned with credentials redacted.
+back and how it was read; and ``calibration_exchange_report``, the same for a
+calibration case, one judge exchange per sample. The last three are returned
+with credentials redacted.
 
 ``cmn.emission`` calls these when it publishes a case's result, and they only
 return mappings, so what a report holds is decided here and written there.
 
-Specified in ``docs/design/cmn_verdict_and_cli.md`` sections 5.1 to 5.4.
+Specified in ``docs/design/cmn_verdict_and_cli.md`` sections 5.1 to 5.5.2.
 
 **Pure builders.** A function that called into Allure could only be tested by
 running a reporter; these return mappings, which are tested by reading them.
@@ -30,6 +32,10 @@ from cmn.metadata import emit_result
 from cmn.observations import Observation, RunContext
 
 logger = logging.getLogger(__name__)
+
+# THE GRADED PATH'S REASON WHEN THE JUDGE WAS ASKED AND NOTHING CAME BACK, the
+# one case where a calibration exchange carries a code (design section 5.5.2).
+_UNAVAILABLE: str = "judgement_unavailable"
 
 # Fields that are structures rather than scalars. A parameter is a column, so
 # these are rendered rather than handed over as objects: a collector reading a
@@ -177,6 +183,38 @@ def exchange_report(
             entry["wire_attempts"] = attempts
         if result is not None:
             entry.update(_evaluation_fields(result))
+        exchanges.append(entry)
+    return redact({"case_id": case_id, "exchanges": exchanges})
+
+
+def calibration_exchange_report(case_id: str, outcomes: Sequence[Any]) -> dict[str, Any]:
+    """Return every judge exchange a calibration case made, one per sample.
+
+    Design: ``cmn_verdict_and_cli.md`` section 5.5.2. No candidate was asked,
+    so ``request`` is null and ``response`` is the sample's authored text.
+
+    Args:
+        case_id (str): Which calibration case the exchanges belong to.
+        outcomes (Sequence): Each sample's ``CalibrationOutcome``, in the order
+            evaluated, an unjudged one included.
+
+    Returns:
+        dict: The case and one entry per sample, credentials redacted.
+    """
+    exchanges = []
+    for index, outcome in enumerate(outcomes):
+        result = outcome.result
+        unjudged = getattr(result, "judge_skipped_reason", None) == _UNAVAILABLE
+        codes = list(getattr(result, "taxonomy_codes", None) or ())
+        entry: dict[str, Any] = {
+            "observation_index": index,
+            "sample_id": outcome.sample.sample_id,
+            "passed": bool(outcome.agreed),
+            "taxonomy_code": codes[-1] if unjudged and codes else None,
+            "request": None,
+            "response": {"text": outcome.sample.response},
+        }
+        entry.update(_evaluation_fields(result))
         exchanges.append(entry)
     return redact({"case_id": case_id, "exchanges": exchanges})
 

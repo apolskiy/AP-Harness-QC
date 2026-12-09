@@ -3,13 +3,14 @@
 """Checks whether the LLM judge catches the mistakes in authored calibration samples.
 
 Created: 2026-09-26
-Last updated: 2026-11-12
+Last updated: 2026-12-09
 
 This file contains :class:`CalibrationSample`, one authored response to one
 case, clean or carrying one or two named mistakes; ``calibration_context``,
 which builds the graded path's observation from a case and a sample;
 ``calibrate_sample``, which evaluates a sample through that path and returns a
-:class:`CalibrationOutcome`; ``deterministic_disagreement`` and
+:class:`CalibrationOutcome`, or raises :class:`CalibrationUnjudged` carrying it
+where the judge could not be reached; ``deterministic_disagreement`` and
 ``judge_disagreement``, which compare the result with what the sample
 declares; ``uncalibrated_message``, the report for a family that disagreed;
 and ``observation_variance``, the spread across a case's repeat observations.
@@ -185,6 +186,32 @@ class CalibrationOutcome:
         return not self.disagreement
 
 
+class CalibrationUnjudged(ValueError):
+    """Raised where the judge was asked about a sample and nothing came back.
+
+    A ``ValueError`` led by the harness code, as ``calibrate_sample`` always
+    raised, carrying the sample's outcome so its judge attempts reach the
+    report. Design: ``cmn_verdict_and_cli.md`` section 5.5.2.
+
+    Attributes:
+        outcome (CalibrationOutcome): The sample, its result with the judge's
+            attempts, and the message as its disagreement.
+    """
+
+    def __init__(self, message: str, outcome: "CalibrationOutcome") -> None:
+        """Hold the message and the outcome.
+
+        Args:
+            message (str): Led by the harness code the channel carried.
+            outcome (CalibrationOutcome): The unjudged sample's outcome.
+
+        Returns:
+            None
+        """
+        super().__init__(message)
+        self.outcome = outcome
+
+
 def calibration_case_id(case_id: str, sample_id: str) -> str:
     """Return the identifier a calibration observation is judged and stored under.
 
@@ -249,17 +276,21 @@ def calibrate_sample(
         CalibrationOutcome: The result and what disagreed, our checks first.
 
     Raises:
-        ValueError: Led by the harness code the channel carried, where the
-            judge was asked and could not be reached: nothing was measured.
+        CalibrationUnjudged: Led by the harness code the channel carried, where
+            the judge was asked and could not be reached: nothing was measured.
+            It carries the sample's outcome with the judge's attempts.
     """
     result = evaluate_observation(
         calibration_context(case, sample), binding, judge_on_failure=True
     )
     if result.judge_skipped_reason == _UNAVAILABLE:
         # THE PIPELINE APPENDS THE HARNESS CODE LAST on every unavailable path.
-        raise ValueError(
+        message = (
             f"{result.taxonomy_codes[-1]}: calibration sample {sample.sample_id} "
             f"received no judgement"
+        )
+        raise CalibrationUnjudged(
+            message, CalibrationOutcome(sample=sample, result=result, disagreement=message)
         )
     disagreement = deterministic_disagreement(sample, case, result) or judge_disagreement(
         sample, case, result, binding

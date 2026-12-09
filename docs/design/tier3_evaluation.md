@@ -3716,6 +3716,7 @@ Ungraded preconditions, no priority. Categories: **P** positive, **N** negative,
 | `114233` | N | `a_calibration_observation_never_addresses_a_graded_one` (9.1.1) |
 | `114234` | N | `an_unreachable_judge_raises_its_harness_code` (9.1) |
 | `114235` | P | `an_uncalibrated_family_is_reported_naming_each_sample` (9.3) |
+| `114712` | N | `an_unjudged_sample_keeps_its_result_and_attempts` (cmn_verdict_and_cli.md 5.5.2) |
 | `114503` | P | `violation_failure_judged_under_flag` (4.2.0) |
 | `114504` | N | `fatal_failure_never_judged_even_under_flag` |
 | `114505` | P | `skipped_judgement_recorded_as_not_evaluated` |
@@ -3849,7 +3850,7 @@ Ungraded preconditions, no priority. Categories: **P** positive, **N** negative,
 | `124002` | N | `judge_engine_without_structured_output_is_rejected` |
 | `124003` | P | `calibration_runs_on_schedule_not_on_pull_request` |
 
-**Inventory: 261 cases, 117 negative, 92 positive, 52 boundary.**
+**Inventory: 262 cases, 118 negative, 92 positive, 52 boundary.**
 
 `114313` to `114315` were added on 2026-11-05 with section 3.1.2: the judge is
 shown the system instruction, isolated like every other field the case author

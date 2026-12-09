@@ -3,14 +3,16 @@
 """Result emission, which publishes each case's observations to its Allure result.
 
 Created: 2026-10-04
-Last updated: 2026-12-07
+Last updated: 2026-12-09
 
 This file contains ``begin_case``, which clears the previous case's record,
 with ``current_run_context`` and ``reset_run_context`` for the context it keeps;
 ``record_observation``, which stores each observation a case takes with the
 call and evaluation behind it; ``publish_result``, which writes the case's
 parameters to its Allure result once its outcome is known; ``attach_history``
-and ``attach_exchanges``, which attach the calls and prompts of a case; and
+and ``attach_exchanges``, which attach the calls and prompts of a case;
+``attach_calibration_exchanges``, which attaches a calibration case's judge
+exchanges, one per sample; and
 the readers ``recorded_observations``, ``representative``,
 ``published_fields`` and ``attributed_observations``.
 
@@ -47,12 +49,17 @@ nothing, instead of failing to import this module (section 16.7).
 import json
 import logging
 from dataclasses import replace
-from typing import Any, Final, Optional
+from typing import Any, Final, Optional, Sequence
 
 from cmn.dependencies import inquest_dependency
 from cmn.observations import Observation, RunContext
 from cmn.reporter import reporter
-from cmn.reporting import exchange_report, observation_parameters, vendor_report
+from cmn.reporting import (
+    calibration_exchange_report,
+    exchange_report,
+    observation_parameters,
+    vendor_report,
+)
 from execution.request_durations import note_exchange_report
 
 logger = logging.getLogger(__name__)
@@ -345,6 +352,30 @@ def attach_exchanges(
         list(results),
         [observation.passed for observation, _ in recorded],
     )
+    note_exchange_report(report)
+    reporter.attach(
+        json.dumps(report, indent=2, default=str),
+        name="exchanges",
+        attachment_type=reporter.attachment_type.JSON,
+    )
+
+
+def attach_calibration_exchanges(case_id: str, outcomes: Sequence[Any]) -> None:
+    """Attach a calibration case's judge exchanges, one per sample, passing or failing.
+
+    The same report is counted into the run's request durations, as
+    :func:`attach_exchanges` counts a graded case's. Design:
+    ``cmn_verdict_and_cli.md`` section 5.5.2.
+
+    Args:
+        case_id (str): The calibration case.
+        outcomes (Sequence): Each sample's ``CalibrationOutcome``, in the order
+            evaluated, an unjudged one included.
+
+    Returns:
+        None
+    """
+    report = calibration_exchange_report(case_id, outcomes)
     note_exchange_report(report)
     reporter.attach(
         json.dumps(report, indent=2, default=str),

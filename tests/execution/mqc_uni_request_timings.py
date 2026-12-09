@@ -3,7 +3,7 @@
 """Unit cases for the request timings read out of exchange reports and kept as a file.
 
 Created: 2026-12-03
-Last updated: 2026-12-03
+Last updated: 2026-12-09
 
 This file contains ``TestMQCRequestTimings``, which checks that every
 candidate and judge attempt an exchange report holds becomes one record with
@@ -34,6 +34,7 @@ Specified by ``docs/design/tier2_execution.md`` sections 7.15.8 and 7.15.10.
 #   460033  a_written_file_reads_back_each_record_once
 #   460034  a_line_that_is_not_a_record_is_refused
 #   460037  every_registered_engine_is_named_by_its_host
+#   460087  a_calibration_report_yields_judge_timings
 # TestMQCExtractTool
 #   460035  the_tool_writes_a_run_from_its_reports
 #   460036  the_tool_never_rewrites_a_run_and_refuses_no_reports
@@ -45,6 +46,7 @@ Specified by ``docs/design/tier2_execution.md`` sections 7.15.8 and 7.15.10.
 #   460044  the_tool_prints_each_engine_with_its_two_values
 # ------------------------------------------------------------ end of cases
 
+import dataclasses
 import json
 import logging
 from pathlib import Path
@@ -53,13 +55,16 @@ from urllib.parse import urlsplit
 import pytest
 
 from cmn.config import DEFAULT_JUDGE_TIMEOUT_MS, DEFAULT_TIMEOUT_MS
+from cmn.reporting import calibration_exchange_report
+from evaluation.calibration import CalibrationOutcome, CalibrationSample
 from execution.adapters.registry import registered_adapters, registered_engines
 from execution.request_timings import (
     CANDIDATE, ENGINE_HOSTS, JUDGE, RequestTiming, read_timings, timings_from_report,
     write_timings,
 )
+from tests.cmn.exchange_support import judged_result
 from tests.execution.request_timing_doubles import (
-    CLAUDE_URL, GEMINI_URL, RUN, attempt, exchange_report, roster_model, timing,
+    CLAUDE_URL, GEMINI_URL, RUN, MappedAttempt, attempt, exchange_report, roster_model, timing,
 )
 from tools.extract_request_timings import main as extract_main
 from tools.timeout_values import (
@@ -190,6 +195,31 @@ class TestMQCRequestTimings:
                 host = urlsplit(endpoint).hostname or ""
                 assert ENGINE_HOSTS[host] == adapter.ENGINE_NAME, endpoint
         assert CLAUDE_URL.startswith("https://api.anthropic.com/")
+
+    def MQC_EXE_UNI_460087_a_calibration_report_yields_judge_timings(self) -> None:
+        """Each calibration sample's judge attempt becomes a judge record, and none a candidate's.
+
+        Design: ``cmn_verdict_and_cli.md`` section 5.5.2.
+
+        Returns:
+            None
+        """
+        outcomes = [
+            CalibrationOutcome(
+                sample=CalibrationSample(name, "MQC_TASK_a", "MQC_RULE_r", "Revenue was 30."),
+                result=dataclasses.replace(
+                    judged_result(), judge_wire_attempts=(MappedAttempt(CLAUDE_URL, elapsed),)
+                ),
+                disagreement="",
+            )
+            for name, elapsed in (("S_ONE", 4281), ("S_TWO", 3500))
+        ]
+        report = calibration_exchange_report("MQC_EVL_CAL_174608_x", outcomes)
+        records = timings_from_report(report, RUN, roster_model)
+        assert [(rec.role, rec.engine, rec.elapsed_ms) for rec in records] == [
+            (JUDGE, "claude", 4281), (JUDGE, "claude", 3500)], records
+        assert [rec.observation_index for rec in records] == [0, 1], records
+        assert {rec.case_id for rec in records} == {"MQC_EVL_CAL_174608_x"}, records
 
 
 class TestMQCExtractTool:

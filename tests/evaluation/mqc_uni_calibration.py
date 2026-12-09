@@ -3,7 +3,7 @@
 """Unit cases for calibrating a judge on authored samples with well-defined mistakes.
 
 Created: 2026-09-26
-Last updated: 2026-11-12
+Last updated: 2026-12-09
 
 Its cases check :mod:`evaluation.calibration`. ``CalibrationSample.from_dict``
 refuses a sample naming a constraint without its mistake, one naming three, and
@@ -53,6 +53,7 @@ marker, per ``framework-rules.md`` section 3.3.
 #   114232  a_sample_reaches_the_judge_with_its_case_material
 #   114233  a_calibration_observation_never_addresses_a_graded_one
 #   114234  an_unreachable_judge_raises_its_harness_code
+#   114712  an_unjudged_sample_keeps_its_result_and_attempts
 #   114235  an_uncalibrated_family_is_reported_naming_each_sample
 # TestMQCObservationVariance
 #   114206  variance_across_observations_is_reported
@@ -66,6 +67,7 @@ import pytest
 
 from cmn.case_steps import step
 from evaluation.calibration import (
+    CalibrationUnjudged,
     calibrate_sample,
     calibration_context,
     deterministic_disagreement,
@@ -594,6 +596,50 @@ class TestMQCCalibrationThroughTheJudge:
         binding = JudgeBinding(invoke=unreachable, judge_engine="gemini", candidate_engine="grok")
         with pytest.raises(ValueError, match="^QC_HARNESS_RATE_LIMITED"):
             calibrate_sample(calibration_case(checked), sample(CLEAN), binding)
+
+    def MQC_EVL_UNI_114712_an_unjudged_sample_keeps_its_result_and_attempts(
+        self, checked: GoldenRuleSet
+    ) -> None:
+        """The error an unreachable judge raises carries the sample's outcome and its attempts.
+
+        Design: ``cmn_verdict_and_cli.md`` section 5.5.2.
+
+        Args:
+            checked (GoldenRuleSet): The checked rule set.
+
+        Returns:
+            None
+        """
+        timed_out = {"attempt_index": 0, "status": None, "elapsed_ms": 120000}
+
+        def unreachable(request: Any) -> Any:
+            """Raise as a channel does when the judge's deadline passes.
+
+            Args:
+                request (Any): The composed request, unused.
+
+            Returns:
+                Any: Never returns.
+
+            Raises:
+                ValueError: Led by the harness code.
+            """
+            raise ValueError("QC_HARNESS_JUDGE_TIMEOUT: the judge did not answer in time")
+
+        binding = JudgeBinding(
+            invoke=unreachable, judge_engine="gemini", candidate_engine="grok",
+            wire_attempts=lambda: (timed_out,),
+        )
+        authored = sample(CLEAN)
+        step(1, "calibrate a sample against a judge that times out")
+        with pytest.raises(CalibrationUnjudged, match="^QC_HARNESS_JUDGE_TIMEOUT") as raised:
+            calibrate_sample(calibration_case(checked), authored, binding)
+
+        step(2, "read the outcome the error carries")
+        outcome = raised.value.outcome
+        assert outcome.sample == authored and not outcome.agreed, outcome
+        assert outcome.result.judge_wire_attempts == (timed_out,), outcome.result
+        assert isinstance(raised.value, ValueError)
 
     def MQC_EVL_UNI_114235_an_uncalibrated_family_is_reported_naming_each_sample(
         self, checked: GoldenRuleSet

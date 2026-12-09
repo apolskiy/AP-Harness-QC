@@ -2352,6 +2352,7 @@ Each case's category is in the inventory, section 10.
 | `460084` | The harness conftest's teardown empties the tally after a unit case |
 | `460085` | The harness's closing summary prints the lines, which a consumer's conftest prints by calling the same function |
 | `460086` | The same teardown keeps the tally after a system case |
+| `460087` | A calibration report's judge attempts are read as judge timings (`cmn_verdict_and_cli.md` section 5.5.2) |
 
 Requirement: `MQC_REQ_HAR_EXE_0174`.
 
@@ -4000,6 +4001,7 @@ the twenty-first check and any fifth engine are in the partition
 | `460084` | N | `a_unit_case_leaves_no_request_durations_behind` (7.15.13) |
 | `460085` | P | `the_closing_summary_prints_the_request_durations` (7.15.13) |
 | `460086` | P | `a_system_case_keeps_its_request_durations` (7.15.13) |
+| `460087` | P | `a_calibration_report_yields_judge_timings` (cmn_verdict_and_cli.md 5.5.2) |
 
 #### 10.1.0 The twenty-first conformance check, and why it is not in `1138xx`
 
@@ -4099,7 +4101,7 @@ nothing. Each case leaves exactly one mechanism able to catch it.
 
 Its failure means the canonical shape does not hold across adapters, so every downstream evaluator result would be comparing responses that were never made comparable. Dependents do not execute.
 
-**Inventory: 363 cases, 160 negative, 175 positive, 28 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
+**Inventory: 364 cases, 160 negative, 176 positive, 28 boundary.** Positive cases outnumber negative here, unlike Tier 1, because most of this module's work is transformation rather than rejection. The rejections that matter are concentrated in replay integrity and error mapping.
 
 ## 11. Traceability
 

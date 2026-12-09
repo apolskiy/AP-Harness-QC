@@ -1556,6 +1556,49 @@ a case asserts they survive.
 | `400009` | A case whose every request failed attaches `exchanges` with its request, its attempts and a null response, whether its report is a skip or a failure |
 | `400010` | A credential-shaped field, an issued key inside a text, an environment credential's value and a URL's user and password are each replaced, and `max_tokens` and an ordinary prompt survive |
 
+#### 5.5.2 A calibration case attaches its exchanges
+
+Added 2026-12-09.
+
+**What was wrong.** A calibration case sends one judge request per sample
+and attached no exchanges, so a calibration run's report held no judge
+attempt and the run's request durations counted none. It held none on
+2026-12-03. **Why:** `publish_result` attaches what a case recorded with
+`record_observation`, and a calibration case records no observation. It
+evaluates authored samples, so there is no candidate call to record. And
+where the judge could not be reached, `calibrate_sample` raised and dropped
+the sample's result with its attempts, which made the timeout the attempts
+exist to explain the one run they were missing from.
+
+**So the calibration case attaches its own.**
+`cmn.reporting.calibration_exchange_report` builds one exchange per sample,
+in the order they were evaluated, and `cmn.emission.attach_calibration_exchanges`
+counts it into the run's request durations and attaches it as `exchanges`,
+as `attach_exchanges` does for a graded case.
+
+| Field | Holds |
+|---|---|
+| `sample_id` | The sample |
+| `request` | Null: no candidate was asked |
+| `response` | `{"text": <the sample's authored response>}` |
+| `passed` | Whether our checks and the judge both agreed with the sample |
+| `taxonomy_code` | The harness code where the judge was asked and nothing came back, null otherwise |
+| `screen`, `assertions`, `judge` | As a graded exchange carries them, the judge with its prompt, its scores and its `wire_attempts` |
+
+**Passing or failing**, as section 5.5 attaches a graded case's, since a
+duration is a measurement whatever the verdict. **An unjudged sample keeps its
+result**: `calibrate_sample` raises `evaluation.calibration.CalibrationUnjudged`,
+a `ValueError` carrying the message it always raised and the sample's outcome,
+so the caller attaches it with every sample measured before it and then
+skips. Whether a run commits the timings it attached is the consumer's
+workflow's decision, not this one's.
+
+| Case | Asserts |
+|---|---|
+| `400012` | A calibration report carries one exchange per sample with its authored response, a null request, whether it agreed, and the judge's prompt, scores and attempts, and attaching it counts the judge's attempts into the run's durations |
+| `114712` | A judge that cannot be reached raises `CalibrationUnjudged`, its message led by the harness code, carrying the sample's result with the judge's attempts |
+| `460087` | The timings extractor reads a calibration report's judge attempts as judge timings |
+
 ### 5.6 A run states which model it measured, in both artifacts
 
 Added 2026-10-29 at the project owner's instruction: "when regression job
@@ -4166,8 +4209,9 @@ Categories: **P** positive, **N** negative, **B** boundary.
 | `400009` | N | `a_case_whose_every_request_failed_attaches_its_exchanges` (5.5.1) |
 | `400010` | N | `a_credential_anywhere_in_an_exchange_is_redacted` (5.5.1) |
 | `400011` | N | `a_live_debug_upload_kept_under_90_days_is_reported` (ci_pipeline 7.3.1) |
+| `400012` | P | `a_calibration_report_carries_each_samples_judge_attempts` (5.5.2) |
 
-**Inventory: 578 cases, 345 negative, 173 positive, 60 boundary.** A retired identifier is listed struck through rather than removed, with its date and the reason in its own row, so a reader of stored history can resolve it; the rows are not counted here, because a count restated apart from the rows went stale (it said eight on 2026-11-09, against 27 struck-through rows). The total covers both tables: the `UNI` cases in section 10 and the three `SYS` cases in section 11, as tier 2 carries its two tables under one figure.
+**Inventory: 579 cases, 345 negative, 174 positive, 60 boundary.** A retired identifier is listed struck through rather than removed, with its date and the reason in its own row, so a reader of stored history can resolve it; the rows are not counted here, because a count restated apart from the rows went stale (it said eight on 2026-11-09, against 27 struck-through rows). The total covers both tables: the `UNI` cases in section 10 and the three `SYS` cases in section 11, as tier 2 carries its two tables under one figure.
 
 **The code excerpt guards moved to `AP-Model-QC` on 2026-09-23.** They read files the case repository owns, so a harness check asserting against them was a cross-boundary dependency that only became visible when the boundary became real. `DESIGN.md` section 5.1 records what that cost to find.
 

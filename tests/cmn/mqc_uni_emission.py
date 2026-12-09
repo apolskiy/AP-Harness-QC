@@ -3,7 +3,7 @@
 """Unit preconditions for what a run publishes to Allure, and what a failing case attaches.
 
 Created: 2026-10-04
-Last updated: 2026-12-05
+Last updated: 2026-12-09
 
 The cases here check ``cmn.emission`` and ``cmn.reporting``: that a recorded
 observation publishes its fields, that a skipped case publishes and files
@@ -46,6 +46,7 @@ A failure here is **not a model finding**, so the module carries no priority mar
 #   112420  every_case_that_dispatched_attaches_its_exchanges
 #   400009  a_case_whose_every_request_failed_attaches_its_exchanges
 #   400010  a_credential_anywhere_in_an_exchange_is_redacted
+#   400012  a_calibration_report_carries_each_samples_judge_attempts
 # ------------------------------------------------------------ end of cases
 
 import dataclasses
@@ -60,6 +61,8 @@ from cmn import emission
 from cmn.case_steps import step
 from cmn.observations import Observation, RunContext
 from cmn.reporting import exchange_report
+from evaluation.calibration import CalibrationOutcome, CalibrationSample
+from execution.request_durations import request_duration_lines, reset_request_durations
 
 from tests.cmn.exchange_support import JUDGE_PROMPT, MATCHED, judged_result, stopped_result
 from tests.cmn.subprocess_support import run_bounded
@@ -219,17 +222,22 @@ class _Outcome:
 class _Attempt:
     """A recorded wire attempt, as the exchange report reads one."""
 
-    def __init__(self, status: int, url: str) -> None:
-        """Hold the two facts a case tells attempts apart by.
+    def __init__(self, status: int, url: str, elapsed_ms: Optional[int] = None) -> None:
+        """Hold the two facts a case tells attempts apart by, and the time it took.
 
         Args:
             status (int): The status received.
             url (str): Where it was sent.
+            elapsed_ms (Optional[int]): How long it took, unrecorded where None.
 
         Returns:
             None
         """
-        self._mapping = {"attempt_index": 0, "method": "POST", "url": url, "status": status}
+        self._mapping: dict[str, Any] = {
+            "attempt_index": 0, "method": "POST", "url": url, "status": status,
+        }
+        if elapsed_ms is not None:
+            self._mapping["elapsed_ms"] = elapsed_ms
 
     def as_mapping(self) -> dict[str, Any]:
         """Return the attempt as the report carries it.
@@ -761,6 +769,66 @@ class TestMQCExchanges:
         entry = json.loads(report)["exchanges"][0]["request"]
         assert entry["prompt"] == "Summarise the ledger" and entry["max_tokens"] == 512, entry
         assert entry["endpoint"] == "https://[REDACTED]@proxy.example/v1", entry
+
+    def MQC_CMN_UNI_400012_a_calibration_report_carries_each_samples_judge_attempts(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """One exchange per sample, agreed or not, with the judge's attempts counted.
+
+        Design: ``cmn_verdict_and_cli.md`` section 5.5.2.
+
+        Args:
+            monkeypatch (pytest.MonkeyPatch): Replaces the Allure module.
+
+        Returns:
+            None
+        """
+        judge_url = "https://api.anthropic.com/v1/messages"
+        agreed = CalibrationOutcome(
+            sample=CalibrationSample("S_CLEAN", "MQC_TASK_a", "MQC_RULE_r", "Revenue was 30."),
+            result=dataclasses.replace(
+                judged_result(), judge_wire_attempts=(_Attempt(200, judge_url, 4000),)
+            ),
+            disagreement="",
+        )
+        unjudged = CalibrationOutcome(
+            sample=CalibrationSample(
+                "S_FLAWED", "MQC_TASK_a", "MQC_RULE_r", "Revenue was 28.7.",
+                mistake="does not round",
+            ),
+            result=dataclasses.replace(
+                judged_result(), judge_prompt=JUDGE_PROMPT, judge_reply=None,
+                judge_skipped_reason="judgement_unavailable",
+                taxonomy_codes=["QC_HARNESS_JUDGE_TIMEOUT"],
+                judge_wire_attempts=(_Attempt(504, judge_url, 120000),),
+            ),
+            disagreement="QC_HARNESS_JUDGE_TIMEOUT: no judgement",
+        )
+        recorder = _Recorder()
+        monkeypatch.setattr(emission, "reporter", recorder)
+        reset_request_durations()
+
+        step(1, "attach a calibration case's two samples, one agreed and one unjudged")
+        emission.attach_calibration_exchanges("MQC_EVL_CAL_174608_x", [agreed, unjudged])
+        assert [name for name, _ in recorder.attachments] == ["exchanges"], recorder.attachments
+        report = json.loads(dict(recorder.attachments)["exchanges"])
+        first, second = report["exchanges"]
+
+        step(2, "read each sample's exchange")
+        assert report["case_id"] == "MQC_EVL_CAL_174608_x", report
+        assert (first["sample_id"], first["request"], first["response"], first["passed"]) == (
+            "S_CLEAN", None, {"text": "Revenue was 30."}, True), first
+        assert first["taxonomy_code"] is None and first["judge"]["prompt"] == JUDGE_PROMPT, first
+        assert [attempt["status"] for attempt in first["judge"]["wire_attempts"]] == [200], first
+        assert (second["sample_id"], second["passed"], second["taxonomy_code"]) == (
+            "S_FLAWED", False, "QC_HARNESS_JUDGE_TIMEOUT"), second
+        assert [attempt["status"] for attempt in second["judge"]["wire_attempts"]] == [504]
+
+        step(8, "read the run's request durations")
+        lines = request_duration_lines()
+        reset_request_durations()
+        assert lines[1].startswith("judge requests: 2,"), lines
+        assert lines[0] == "candidate requests: none", lines
 
 
 def _environment() -> dict[str, str]:

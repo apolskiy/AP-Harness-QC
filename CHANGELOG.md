@@ -29,6 +29,26 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### A calibration case attaches its judge exchanges, 2026-12-09
+
+**Why.** A calibration run's report held no judge attempt, so a judge's
+request durations were never measured where its timeout is decided, and a
+calibration that timed out dropped the attempts that would explain it. A
+calibration case records no observation, so nothing attached its exchanges.
+
+**What changed.**
+- `cmn.reporting.calibration_exchange_report` builds one exchange per
+  sample: its authored response, a null request, whether it agreed, and the
+  judge's prompt, scores and attempts. `cmn.emission.attach_calibration_exchanges`
+  attaches it as `exchanges`, passing or failing, and counts it into the run's
+  request durations, so the timings extractor reads it as it reads any report.
+- `calibrate_sample` raises `CalibrationUnjudged`, a `ValueError` carrying
+  the sample's outcome, where the judge could not be reached, so an unjudged
+  sample's attempts reach the report.
+- `cmn_verdict_and_cli.md` section 5.5.2, requirement `MQC_REQ_HAR_CMN_0275`,
+  cases `400012`, `114712` and `460087`.
+- README 1333 test cases and 489 requirements; DESIGN.md to match.
+
 ### An assertion may read one sentence of an item, 2026-12-08
 
 **Why.** A prompt asking for a value in item 1 gets it in the first sentence,

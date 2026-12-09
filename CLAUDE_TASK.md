@@ -34,7 +34,7 @@ becomes a question.
 
 | Item | Done when |
 |---|---|
-| Calibration reports carry their wire attempts | A calibration run's report holds each judge request's attempts, so a judge's durations are measured; it held none on 2026-12-03 |
+| Calibration reports carry their wire attempts | The harness half shipped 2026-12-09 (`cmn_verdict_and_cli.md` section 5.5.2). Done when the consumer's calibration case binds the judge's `wire_attempts`, attaches its exchanges, and the probe's model-change calibration commits its timings |
 | Every live run commits its request timings | Owner ruling 2026-12-03: kept in git, on the branch the run is on, main's kept on a merge. `tools/extract_request_timings.py` writes `records/timings/<run id>.jsonl` and 35 runs are backfilled; done when each live regression, calibration and debug workflow runs it after its bands and commits the file to the branch it ran on |
 
 

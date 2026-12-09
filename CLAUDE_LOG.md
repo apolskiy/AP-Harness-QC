@@ -18488,3 +18488,53 @@ semicolon ending a sentence (`114711`); a line break ending one (`114711`); a
 stop ending one without whitespace (`114711`); the item opener read as a
 sentence (`114709`, `114711`). All restored.
 
+## 2026-12-09: a calibration case attaches its judge exchanges
+
+**What was wrong.** A) A calibration run's report held no judge attempt, so
+the run's request durations counted none and the timings extractor found
+nothing to write. It held none on 2026-12-03. B) `publish_result` attaches what
+a case recorded with `record_observation`, and a calibration case records no
+observation: it evaluates authored samples, so no candidate call exists to
+record. Where the judge could not be reached, `calibrate_sample` raised a bare
+`ValueError` and the sample's result, with the judge's attempts, was dropped
+with it, so the timeout the attempts would explain was the one case they were
+missing from. Found reading the code for the queued item.
+
+**Also found, on the consumer's side.** The consumer's calibration binding is
+built without `wire_attempts`, so the judge's attempts were never taken from
+its channel at all. That fix is the consumer's, in the commit that calls the
+attach.
+
+**The ruling.** Scope "Report and timings": the report fix and, in the
+consumer, timings committed from calibration. On how often, in the owner's
+words: "on one hand it's helpful to have timings to set timeouts and to
+troubleshoot when failure, especially timing one occurs. On the other hand,
+would not want to be collecting that data every run. Perhaps once per model
+change?" So every calibration run attaches its exchanges to its own artifact,
+passing or failing, and only a calibration the probe starts for a model change
+commits its timings. On the scheduled regressions: "passing that flag would
+only make sense, if they ran calibration", so they are left as they are.
+
+**What changed.** `cmn.reporting.calibration_exchange_report` builds one
+exchange per sample: `sample_id`, a null `request`, the authored text as
+`response`, `passed` as whether it agreed, the harness code where the judge
+was asked and nothing came back, and the graded exchange's `screen`,
+`assertions` and `judge` with its attempts. `cmn.emission.attach_calibration_exchanges`
+counts it into the request durations and attaches it as `exchanges`.
+`calibrate_sample` raises `evaluation.calibration.CalibrationUnjudged`, a
+`ValueError` with the message it always raised, carrying the sample's outcome.
+The timings extractor reads `exchanges[].judge.wire_attempts` already and was
+not changed. Section 5.5.2 of `cmn_verdict_and_cli.md`, requirement CMN_0275,
+cases `400012`, `114712` and `460087`.
+
+**Failed first.** Before the fix, `114712` and `460087` failed at import, the
+names they read not existing, and `400012`, run against the unfixed
+`cmn/emission.py` and `cmn/reporting.py`, broke with `AttributeError` on the
+missing `attach_calibration_exchanges`.
+
+**Injection, after the fix.** Each caught: the judge fields left out of a
+calibration exchange (`400012`, `460087`); the unjudged sample's code dropped
+(`400012`); the authored response left out (`400012`); the report not counted
+into the durations (`400012`); an unjudged sample raising a bare `ValueError`
+(`114712`). All restored.
+
