@@ -18538,3 +18538,9 @@ calibration exchange (`400012`, `460087`); the unjudged sample's code dropped
 into the durations (`400012`); an unjudged sample raising a bare `ValueError`
 (`114712`). All restored.
 
+**Closed 2026-12-10, live.** The consumer half shipped as AP-Model-QC
+`8bc0ca43`. Its gemini calibration run 48630092529, dispatched with
+`commit_timings`, attached `exchanges` to all six calibration cases, 16
+samples with one judge attempt each and its duration, and committed 16
+timings lines as `3da6fe00`. The `CLAUDE_TASK.md` row is removed.
+
