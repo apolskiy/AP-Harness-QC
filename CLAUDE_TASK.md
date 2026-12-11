@@ -34,7 +34,7 @@ becomes a question.
 
 | Item | Done when |
 |---|---|
-| Every live run commits its request timings | Owner ruling 2026-12-03: kept in git, on the branch the run is on, main's kept on a merge. `tools/extract_request_timings.py` writes `records/timings/<run id>.jsonl` and 35 runs are backfilled; done when each live regression, calibration and debug workflow runs it after its bands and commits the file to the branch it ran on |
+| A harness live run's request timings reach git | Owner ruling 2026-12-07, which replaced 2026-12-03's commit on every run: timings are committed only when a person asks, and AP-Model-QC's collector takes the rest. The consumer half is proven (AP-Model-QC `consumer_ci.md` section 4.13.5): a dispatched calibration committed its file, and collector run 48632452971 committed five runs and read this repository's `debug-failures-on-demand.yml` and `diagnose-on-demand.yml` without refusal, neither having a run. Both upload live artifacts for 90 days. Done when the collector writes the first live run of either under `records/timings/harness/` in AP-Model-QC, or, if it cannot download that run's artifacts, the read-only token it needs is set |
 
 
 ## Waiting
