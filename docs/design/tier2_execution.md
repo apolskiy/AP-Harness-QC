@@ -751,8 +751,10 @@ the provider lists as breaking against `claude-opus-5-5`:
 | Thinking blocks stay with the model and the account | No, for the same reason |
 | Fast mode, 300K batch output and the older computer tool | No. None is sent |
 
-**The model identifier is in the request hash**, so every claude recording made
-against `claude-opus-5-5` is stale and is made again in the case repository.
+**The recordings made against `claude-opus-5-5` still replay.** The request
+differs only in the model it names, so replay serves them and warns (section
+7.16). They measure 5.5, and the case repository makes them again to measure
+5.6.
 
 ## 6. Declared Capabilities
 

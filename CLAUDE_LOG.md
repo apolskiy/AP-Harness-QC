@@ -18592,3 +18592,19 @@ since 2026-11-19.
 **The habit outlived the model change, so the hook stays.** Whether the tool
 layer still drops a backslash from a heredoc or a `python -c` program is not
 measured: the hook refuses every command that would show it.
+
+## 2026-12-22: claude's 5.5 recordings are not stale
+
+**What was wrong.** A) The entry for the move to `claude-opus-5-6` said claude's
+recordings were stale, that their replay skips and that claude's gate is red.
+`tier2_execution.md` section 5A.9 and ambiguity A3 said the same. B) I reasoned
+from the model being in the request hash and did not read section 7.16, under
+which a request differing only in its model replays with a warning.
+
+**What showed it.** Gate run 51167773465 of the case repository, on harness
+fa086c7: 20, 6 and 70 passed, 0 skipped, on both platforms, each band warning
+that its recordings, 288 in all, were made by `claude-opus-5-5`.
+
+**What it means.** A green claude gate says the cases and the harness hold. It
+says nothing about 5.6 until the recordings are made again. The design and A3
+are corrected; the code is unchanged.
