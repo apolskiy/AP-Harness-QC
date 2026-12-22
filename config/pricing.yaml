@@ -157,6 +157,21 @@ models:
     # provider's own usage figures at run time.
     tokenizer_inflates_estimates_by: 0.30
 
+  # CLAUDE-OPUS-5-6, PRICED 2026-12-22 when it replaced 5.5 as the claude
+  # candidate and judge, at 5.5's rates, its 0.05x cache read included. 5.5
+  # stays above, because its recordings were priced at it.
+  claude-opus-5-6:
+    source: https://platform.claude.com/docs/en/models/opus-5-6/overview
+    tiers:
+      - priced_on: 2026-12-22
+        effective_from: 2026-12-21
+        input: 4.00
+        output: 20.00
+        cached_input: 0.20
+    thinking_billed_as: output
+    # The tokenizer is the one 5.5 uses, so the same caveat holds.
+    tokenizer_inflates_estimates_by: 0.30
+
   # GROK-4.7, PRICED 2026-10-04 when the key was funded. The provider does not
   # serve `grok-4` at all: a models call with the funded key returns 14 models
   # and that is not among them, so the adapter default was a 404 waiting to

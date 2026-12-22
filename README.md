@@ -44,7 +44,7 @@ on each new model went through the adapters.
 | Engine | Default model, `config/engines.yaml` | Previously |
 |---|---|---|
 | openai | `gpt-6-astra`, over the Responses API since 2026-11-06 | `gpt-4.1` over Chat Completions, to 2026-11-05 |
-| claude | `claude-opus-5-5` | Unchanged |
+| claude | `claude-opus-5-6` | `claude-opus-5-5`, to 2026-12-22 |
 | gemini | `gemini-4-carbon` | `gemini-4-argon`, to 2026-12-02; `gemini-3.8-flash`, to 2026-11-05 |
 | grok | `grok-4.7` | Unchanged |
 | **Judge** | **gemini, `gemini-4-carbon`** | `gemini-4-argon`, to 2026-12-02; `gemini-3.8-flash`, to 2026-11-05 |

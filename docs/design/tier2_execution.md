@@ -738,6 +738,22 @@ field is now loud.
 the provider, so `rendered()` does not read it and two observations of identical
 material compose identical payloads.
 
+### 5A.9 The move to `claude-opus-5-6` changes one thing the adapter reads
+
+Added 2026-12-22. The request is unchanged: effort is still stated as `medium`,
+and the candidate path sends no `thinking` field and forces no tool. Of what
+the provider lists as breaking against `claude-opus-5-5`:
+
+| Breaking change | Whether it reaches here |
+|---|---|
+| A reply can stop with `schema_enforcement_failed` | **Yes, on the judge path**, section 7.8.5.1. The candidate path sends no schema |
+| The history-editing check applies to every account | No. One request per case, so no turn replays a block |
+| Thinking blocks stay with the model and the account | No, for the same reason |
+| Fast mode, 300K batch output and the older computer tool | No. None is sent |
+
+**The model identifier is in the request hash**, so every claude recording made
+against `claude-opus-5-5` is stale and is made again in the case repository.
+
 ## 6. Declared Capabilities
 
 An adapter declares what its provider supports. Unsupported pairs are then **derived rather than hand-maintained**.
@@ -1306,6 +1322,18 @@ missing forced call was. The reply is still validated against the schema in Tier
 tool, every object closed, and the reply read from text, a missing or
 unparseable one reported.
 
+##### 7.8.5.1 A judgement the provider says left its schema is refused
+
+Added 2026-12-22 with the move to `claude-opus-5-6`. **From that model on, a
+reply that never matches its schema is an HTTP 200** whose stop reason is
+`schema_enforcement_failed`, and the provider's instruction is to discard it.
+The adapter read only the text, so such a reply that happened to parse as a
+JSON object would have gone on to Tier 3 as a judgement.
+
+**`parse_judgement` reads the stop reason first** and reports
+`QC_HARNESS_PARSER_ERROR`, naming it, the code a reply that is not JSON already
+carries. `113037` asserts it on a reply that parses and would otherwise have
+been accepted.
 
 ### 7.9 The channel honours `--judge-mode`, or replay spends judge quota
 

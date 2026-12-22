@@ -3,7 +3,7 @@
 """The adapter that sends cases to Anthropic's Claude models and reads their replies.
 
 Created: 2026-09-24
-Last updated: 2026-12-03
+Last updated: 2026-12-22
 
 This file contains :class:`ClaudeAdapter`, which implements the interface in
 :mod:`execution.adapters.base` against the Anthropic Messages API. It composes
@@ -71,12 +71,16 @@ _ERROR_CLASSES: Final[tuple[tuple[type, str], ...]] = (
 # headroom, not a target.
 _JUDGE_MAX_TOKENS: Final[int] = 4096
 
+# THE STOP REASON OF A REPLY THAT LEFT ITS SCHEMA, returned with HTTP 200 from
+# claude-opus-5-6 on (tier2_execution.md section 7.8.5.1).
+_SCHEMA_NOT_HELD: Final[str] = "schema_enforcement_failed"
+
 _ENGINE_NAME: Final[str] = "claude"
 
 # Supplied at execution time per B8, never hardcoded into a case. This is the
 # fallback when configuration names no model, so an unconfigured run is still
 # reproducible rather than failing at the boundary.
-_DEFAULT_MODEL: Final[str] = "claude-opus-5-5"
+_DEFAULT_MODEL: Final[str] = "claude-opus-5-6"
 
 # STATED, NEVER INHERITED. This model defaults the effort level to medium where
 # its predecessor defaulted to high, so an adapter sending no output_config
@@ -465,9 +469,15 @@ class ClaudeAdapter(ConfiguredAdapter):
             dict[str, Any]: The reply as a mapping.
 
         Raises:
-            ValueError: With ``QC_HARNESS_PARSER_ERROR`` when no text came back,
-                or the text is not a JSON object.
+            ValueError: With ``QC_HARNESS_PARSER_ERROR`` when the provider
+                reports the reply left the schema, no text came back, or the
+                text is not a JSON object.
         """
+        if getattr(response, "stop_reason", None) == _SCHEMA_NOT_HELD:
+            raise ValueError(
+                f"QC_HARNESS_PARSER_ERROR: {self.ENGINE_NAME} stopped a judgement with "
+                f"{_SCHEMA_NOT_HELD}, so its reply does not follow the schema"
+            )
         text = next(
             (str(getattr(block, "text", "") or "") for block in response.content
              if getattr(block, "type", None) == "text"),

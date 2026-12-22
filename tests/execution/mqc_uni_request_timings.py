@@ -3,7 +3,7 @@
 """Unit cases for the request timings read out of exchange reports and kept as a file.
 
 Created: 2026-12-03
-Last updated: 2026-12-09
+Last updated: 2026-12-22
 
 This file contains ``TestMQCRequestTimings``, which checks that every
 candidate and judge attempt an exchange report holds becomes one record with
@@ -251,7 +251,7 @@ class TestMQCExtractTool:
         assert len(records) == 5, records
         assert {rec.run_id for rec in records} == {"101"}
         assert {(rec.engine, rec.model) for rec in records if rec.role == JUDGE} == {
-            ("claude", "claude-opus-5-5")}
+            ("claude", "claude-opus-5-6")}
 
     def MQC_EXE_UNI_460036_the_tool_never_rewrites_a_run_and_refuses_no_reports(
         self, tmp_path: Path

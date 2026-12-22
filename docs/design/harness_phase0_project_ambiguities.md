@@ -96,6 +96,10 @@ Current first-party Claude options (verified against the Claude API skill, cache
 > **What it costs.** Option 1's free judge ends: `gemini-4-argon` is not on the free tier and costs $2.00 / $10.00 per 1M until 2026-11-30, then $4.00 / $20.00. `gpt-6-astra` costs $10.00 / $50.00 against `gpt-4.1`'s $2.00 / $8.00. Both are in `config/pricing.yaml`.
 > **What it invalidates.** Every openai and gemini recording, and every stored judgement on all four engines, since the judge is a different instrument. The case repository records and judges them again in the live run.
 
+> **REVISED 2026-12-22: the claude engine, candidate and judge, moves to `claude-opus-5-6`.** The provider released it on 2026-12-21 and lists it as the latest Opus, at `claude-opus-5-5`'s prices, $4.00 / $20.00 per 1M and $0.20 cached.
+> **What it requires.** 30-day data retention on the account: a request from an organization under zero data retention is refused with a 400.
+> **What it invalidates.** Every claude recording, every judgement of one, and the claude judge's calibration. The case repository makes them again.
+
 **Recommendation (superseded 2026-09-23, kept as a dated record):** judge with `claude-opus-5`. Use all three families as candidates rather than one: Tier 2's multi-provider adapter interface is decorative unless more than one real response shape exercises it. Three families also convert the self-preference confound from a disclosed caveat into a **measured quantity**: compare how the Claude judge scores Claude output against the others, and optionally cross-judge with a second-family evaluator. Divergence between judges is the bias, quantified.
 
 ---

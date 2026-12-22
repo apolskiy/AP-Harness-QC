@@ -65,10 +65,14 @@ engines:
     timeout_ms: 120000
     judge_timeout_ms: 120000
   claude:
-    model: claude-opus-5-5
+    # MOVED 2026-12-22 from claude-opus-5-5, the provider having released
+    # claude-opus-5-6 on 2026-12-21 at the same price (A3, revision of
+    # 2026-12-22). It requires 30-day data retention on the account.
+    model: claude-opus-5-6
     spacing_sec: 1.0
     observations: 3
-    # Slowest candidate reply 33.0 s, slowest judgement 10.6 s.
+    # Slowest candidate reply 33.0 s, slowest judgement 10.6 s, both on
+    # claude-opus-5-5; reset them from 5.6's own durations once recorded.
     timeout_ms: 120000
     judge_timeout_ms: 120000
   grok:

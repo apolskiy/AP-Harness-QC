@@ -18544,3 +18544,51 @@ into the durations (`400012`); an unjudged sample raising a bare `ValueError`
 samples with one judge attempt each and its duration, and committed 16
 timings lines as `3da6fe00`. The `CLAUDE_TASK.md` row is removed.
 
+
+## 2026-12-22: claude moves to claude-opus-5-6
+
+**Why.** The provider released `claude-opus-5-6` on 2026-12-21 and lists it as
+the latest Opus. Every engine runs its provider's latest model, judges
+included (A3).
+
+**What changed.** The roster entry and the adapter's fallback default name
+it. It is priced from the provider's model page at 5.5's rates, $4.00, $20.00
+and $0.20 per million tokens; 5.5's entry stays for its recordings. Literal
+model names in test doubles and dated design tables describe what they were
+written against and stay. `460035` expected the configured judge model by name
+and now expects 5.6.
+
+**A limit of the timings tool.** A claude judge's report does not name its
+model, so the tool takes it from the roster (section 7.15.8). A run claude judged
+on 5.5 and collected after this change would be recorded as 5.6. Collector run
+50978764849 collected every outstanding run on 2026-12-22, ahead of it.
+
+**One defect it would have exposed.** A) `ClaudeAdapter.parse_judgement` would
+have accepted a judgement the provider says does not follow its schema. B) From
+5.6 on such a reply is an HTTP 200 with the stop reason
+`schema_enforcement_failed`, and the adapter read only the text. It now reads
+the stop reason first and reports `QC_HARNESS_PARSER_ERROR`. Sections 7.8.5.1
+and 5A.9, `MQC_REQ_HAR_EXE_0144`, case `113037`.
+
+**Failed first.** `113037`, given a reply that parses and carries that stop
+reason, did not raise.
+
+**Not run live.** No request has been sent to 5.6 from here. It requires
+30-day data retention on the account and answers 400 without it.
+
+**What follows is the case repository's:** the claude judge calibrated on 5.6,
+claude's cases recorded live and judged again, the other engines' judgements
+by claude made again, and a full replay per engine. Until then claude's
+recordings are stale, and its replay skips and its gate is red.
+
+## 2026-12-22: Banned shell shapes, recounted
+
+**One more refusal, the first on `claude-opus-5-6`.** I issued a Bash call that
+did no work and carried a bare `python -`, and the hook refused it.
+`portfolio/banned_shell_attempts.py`, rerun, counts 3339 calls carrying a
+banned shape: 3297 ran and 42 were refused. Nothing has run after its ban
+since 2026-11-19.
+
+**The habit outlived the model change, so the hook stays.** Whether the tool
+layer still drops a backslash from a heredoc or a `python -c` program is not
+measured: the hook refuses every command that would show it.

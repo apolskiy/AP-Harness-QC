@@ -3,7 +3,7 @@
 """Unit cases for what each provider adapter does differently from the others.
 
 Created: 2026-09-26
-Last updated: 2026-12-01
+Last updated: 2026-12-22
 
 Its cases check the adapters in ``execution/adapters/``, ``ClaudeAdapter``,
 ``OpenAIAdapter``, ``GeminiAdapter`` and ``GrokAdapter`` on the shared
@@ -369,7 +369,11 @@ class TestMQCClaudeAdapter:
         parsed = adapter.parse_judgement(claude_response(text=json.dumps(reply)))
         assert parsed == reply
 
-        for unusable in (claude_response(text="Not JSON."), claude_response(text="")):
+        # A REPLY THE PROVIDER SAYS LEFT THE SCHEMA is refused though it parses.
+        for unusable in (
+            claude_response(text="Not JSON."), claude_response(text=""),
+            claude_response(text=json.dumps(reply), stop_reason="schema_enforcement_failed"),
+        ):
             with pytest.raises(ValueError, match="QC_HARNESS_PARSER_ERROR"):
                 adapter.parse_judgement(unusable)
 

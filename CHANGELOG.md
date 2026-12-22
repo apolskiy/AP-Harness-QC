@@ -29,6 +29,23 @@ Versioning begins at the first release a case repository can pin. Until then
 changes accumulate here rather than under a version number, because nothing has
 been released to carry one.
 
+### claude moves to claude-opus-5-6, candidate and judge, 2026-12-22
+
+**Why.** The provider released `claude-opus-5-6` on 2026-12-21, and every
+engine runs its provider's latest model (A3). From that model on, a judgement
+that never matches its schema returns as an ordinary reply with the stop
+reason `schema_enforcement_failed`, which the adapter did not read.
+
+**What changed.**
+- `config/engines.yaml` names `claude-opus-5-6`, and the adapter's fallback
+  default follows it.
+- `config/pricing.yaml` prices it at $4.00 input, $20.00 output and $0.20
+  cached input per million tokens. The entry for 5.5 stays for its recordings.
+- `ClaudeAdapter.parse_judgement` refuses a reply with that stop reason as
+  `QC_HARNESS_PARSER_ERROR`: `tier2_execution.md` sections 5A.9 and 7.8.5.1,
+  `MQC_REQ_HAR_EXE_0144`, case `113037`.
+- The README's model table names it, with 5.5 as the previous model.
+
 ### A calibration case attaches its judge exchanges, 2026-12-09
 
 **Why.** A calibration run's report held no judge attempt, so a judge's
